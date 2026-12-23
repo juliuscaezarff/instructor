@@ -170,7 +170,7 @@ export function ProjectSelector() {
       <button
         onClick={handleOpenFolder}
         disabled={openFolder.isPending}
-        className="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out rounded-md hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+        className="flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
       >
         <FolderPlusIcon className="h-3.5 w-3.5" />
         <span>{openFolder.isPending ? "Adding..." : "Add repository"}</span>
@@ -189,7 +189,7 @@ export function ProjectSelector() {
     >
       <PopoverTrigger asChild>
         <button
-          className="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out rounded-md hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+          className="flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-0.5 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
           type="button"
         >
           <ProjectIcon
@@ -202,14 +202,15 @@ export function ProjectSelector() {
           <IconChevronDown className="h-3 w-3 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-64 p-0" align="start">
+      <PopoverContent className="w-60 max-w-[calc(100vw-2rem)] overscroll-contain rounded-xl p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput
             placeholder="Search repos..."
             value={searchQuery}
             onValueChange={setSearchQuery}
+            wrapperClassName="rounded-lg"
           />
-          <CommandList className="max-h-[300px] overflow-y-auto">
+          <CommandList className="max-h-[300px] overflow-y-auto overscroll-contain">
             {isLoadingProjects ? (
               <div className="px-2.5 py-4 text-center text-sm text-muted-foreground">
                 Loading...
@@ -223,7 +224,7 @@ export function ProjectSelector() {
                       key={project.id}
                       value={`${project.name} ${project.path}`}
                       onSelect={() => handleSelectProject(project.id)}
-                      className="gap-2"
+                      className="min-h-[30px] gap-2 rounded-lg px-2 py-1 text-[13px]"
                     >
                       <ProjectIcon
                         project={project}
@@ -231,7 +232,7 @@ export function ProjectSelector() {
                       />
                       <span className="truncate flex-1">{project.name}</span>
                       {isSelected && (
-                        <CheckIcon className="h-4 w-4 shrink-0" />
+                        <CheckIcon className="h-3.5 w-3.5 shrink-0" />
                       )}
                     </CommandItem>
                   )
@@ -245,7 +246,7 @@ export function ProjectSelector() {
             <button
               onClick={handleOpenFolder}
               disabled={openFolder.isPending}
-              className="flex items-center gap-1.5 min-h-[32px] py-[5px] px-1.5 mx-1 w-[calc(100%-8px)] rounded-md text-sm cursor-default select-none outline-none dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
+              className="flex items-center gap-1.5 min-h-[30px] py-1 px-2 mx-1 w-[calc(100%-8px)] rounded-lg text-[13px] cursor-default select-none outline-none hover:bg-accent dark:hover:bg-neutral-800 hover:text-foreground focus-visible:bg-accent transition-colors"
             >
               <FolderPlusIcon className="h-4 w-4 text-muted-foreground" />
               <span>{openFolder.isPending ? "Adding..." : "Add repository"}</span>
@@ -255,7 +256,7 @@ export function ProjectSelector() {
                 setOpen(false)
                 setGithubDialogOpen(true)
               }}
-              className="flex items-center gap-1.5 min-h-[32px] py-[5px] px-1.5 mx-1 w-[calc(100%-8px)] rounded-md text-sm cursor-default select-none outline-none dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
+              className="flex items-center gap-1.5 min-h-[30px] py-1 px-2 mx-1 w-[calc(100%-8px)] rounded-lg text-[13px] cursor-default select-none outline-none hover:bg-accent dark:hover:bg-neutral-800 hover:text-foreground focus-visible:bg-accent transition-colors"
             >
               <GitHubIcon className="h-4 w-4 text-muted-foreground" />
               <span>Add from GitHub</span>
