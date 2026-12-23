@@ -13,6 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
+import { SidebarAutomationsIcon, SidebarFeedbackIcon, SidebarHomeIcon, SidebarInboxIcon, SidebarKanbanIcon, SidebarNewThreadIcon, SidebarPullRequestsIcon, SidebarSearchIcon, SidebarSettingsIcon } from "./sidebar-icons";
 import { Button as ButtonCustom } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { useSetAtom, useAtom, useAtomValue } from "jotai";
@@ -50,11 +51,7 @@ import { usePrefetchLocalChat } from "../../lib/hooks/use-prefetch-local-chat";
 import { ArchivePopover } from "../agents/ui/archive-popover";
 import {
   ChevronDown,
-  Columns3,
   ArrowUpRight,
-  SquarePen,
-  Home,
-  GitPullRequest,
   Pin,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -100,12 +97,11 @@ import {
   ContextMenuSubContent,
 } from "../../components/ui/context-menu";
 import {
-  IconDoubleChevronLeft,
+  IconCloseSidebar,
   SettingsIcon,
   PlusIcon,
   ProfileIcon,
   PublisherStudioIcon,
-  SearchIcon,
   GitHubLogo,
   LoadingDot,
   ArchiveIcon,
@@ -517,7 +513,7 @@ const DraftItem = React.memo(function DraftItem({
                   onDelete(draftId);
                 }}
                 tabIndex={-1}
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground transition-colors opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground transition-colors opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
                 aria-label="Delete draft"
               >
                 <TrashIcon className="h-3.5 w-3.5" />
@@ -762,7 +758,7 @@ const AgentChatItem = React.memo(function AgentChatItem({
                       onTogglePin(chatId);
                     }}
                     type="button"
-                    className="absolute right-0 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color] duration-150 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto hover:text-foreground"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-150 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto hover:bg-foreground/10 hover:text-foreground"
                     aria-label="Unpin workspace"
                     title="Unpin workspace"
                   >
@@ -798,7 +794,7 @@ const AgentChatItem = React.memo(function AgentChatItem({
               <div className="flex min-w-0 items-center gap-2">
                 <span
                   ref={(el) => nameRefCallback(chatId, el)}
-                  className="min-w-0 truncate block text-sm font-medium leading-snug flex-1 text-foreground/90"
+                  className="min-w-0 truncate block text-sm font-medium leading-snug flex-1"
                   title={[
                     chatName || "New workspace",
                     chatBranch,
@@ -897,7 +893,7 @@ const AgentChatItem = React.memo(function AgentChatItem({
                         onArchive(chatId);
                       }}
                       tabIndex={-1}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground transition-opacity duration-150 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
+                      className="absolute right-0 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground transition-[opacity,color,background-color] duration-150 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
                       aria-label="Archive workspace"
                     >
                       <ArchiveIcon className="h-3.5 w-3.5" />
@@ -1436,9 +1432,6 @@ const ProjectChatGroup = React.memo(function ProjectChatGroup({
           <span className="text-sm font-medium truncate flex-1 text-left">
             {groupName}
           </span>
-          <span className="min-w-4 flex-shrink-0 text-right text-[11px] tabular-nums text-muted-foreground/70">
-            {chats.length}
-          </span>
           <ChevronDown
             className={cn(
               "h-4 w-4 p-0.5 flex-shrink-0 transition-transform duration-150",
@@ -1480,7 +1473,7 @@ interface AgentsSidebarProps {
 
 // Shared density and selection treatment for primary navigation.
 interface SidebarNavItemProps {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   label: string;
   isActive: boolean;
   onClick: () => void;
@@ -1500,13 +1493,13 @@ const SidebarNavItem = memo(function SidebarNavItem({
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "sidebar-row sidebar-nav-item flex items-center gap-2 w-full text-sm transition-colors duration-150",
+        "sidebar-row sidebar-nav-item flex items-center gap-2 w-full text-sm transition-colors duration-75",
         isActive
-          ? "bg-[var(--sidebar-selected)] text-foreground"
+          ? "bg-foreground/5 text-foreground"
           : "text-muted-foreground hover:text-foreground hover:bg-[var(--sidebar-hover)]",
       )}
     >
-      <Icon className="h-4 w-4 flex-shrink-0" />
+      <Icon className={cn("h-4 w-4 flex-shrink-0", isActive ? "opacity-100" : "opacity-50")} aria-hidden="true" />
       <span className="flex-1 text-left truncate font-medium">{label}</span>
     </button>
   );
@@ -1520,38 +1513,6 @@ const SidebarNavItem = memo(function SidebarNavItem({
     </Tooltip>
   );
 });
-
-// Custom SVG icons matching web's icons.tsx
-function SidebarInboxIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" {...props}>
-      <path
-        d="M3 12H7.5C8.12951 12 8.72229 12.2964 9.1 12.8L9.4 13.2C9.77771 13.7036 10.3705 14 11 14H13C13.6295 14 14.2223 13.7036 14.6 13.2L14.9 12.8C15.2777 12.2964 15.8705 12 16.5 12H21M21.7365 11.5389L18.5758 6.00772C18.2198 5.38457 17.5571 5 16.8394 5H7.16065C6.44293 5 5.78024 5.38457 5.42416 6.00772L2.26351 11.5389C2.09083 11.841 2 12.1831 2 12.5311V17C2 18.1046 2.89543 19 4 19H20C21.1046 19 22 18.1046 22 17V12.5311C22 12.1831 21.9092 11.841 21.7365 11.5389Z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function SidebarAutomationsIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" {...props}>
-      <path
-        d="M9.50006 5.39844C7.09268 6.1897 5.1897 8.09268 4.39844 10.5001M19.8597 14.5001C19.9518 14.0142 20.0001 13.5128 20.0001 13.0001C20.0001 10.9895 19.2584 9.1522 18.0337 7.74679M6.70841 19.0001C8.11868 20.2448 9.97117 21.0001 12.0001 21.0001C12.5127 21.0001 13.0141 20.9518 13.5 20.8597"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="5" r="2.5" stroke="currentColor" strokeWidth="2" />
-      <circle cx="20" cy="17" r="2.5" stroke="currentColor" strokeWidth="2" />
-      <circle cx="4" cy="17" r="2.5" stroke="currentColor" strokeWidth="2" />
-    </svg>
-  );
-}
 
 // Isolated Inbox Button - full-width navigation link matching web layout
 const InboxButton = memo(function InboxButton() {
@@ -1594,13 +1555,13 @@ const InboxButton = memo(function InboxButton() {
       onClick={handleClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "sidebar-row sidebar-nav-item flex items-center gap-2 w-full text-sm font-medium transition-colors duration-150",
+        "sidebar-row sidebar-nav-item flex items-center gap-2 w-full text-sm font-medium transition-colors duration-75",
         isActive
-          ? "bg-[var(--sidebar-selected)] text-foreground"
+          ? "bg-foreground/5 text-foreground"
           : "text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground",
       )}
     >
-      <SidebarInboxIcon className="h-4 w-4 shrink-0" />
+      <SidebarInboxIcon className={cn("h-4 w-4 shrink-0", isActive ? "opacity-100" : "opacity-50")} aria-hidden="true" />
       <span className="flex-1 text-left">Inbox</span>
       {inboxUnreadCount > 0 && (
         <span className="text-muted-foreground text-xs tabular-nums min-w-4 text-right">
@@ -1626,11 +1587,11 @@ const AutomationsButton = memo(function AutomationsButton() {
       type="button"
       onClick={handleClick}
       className={cn(
-        "sidebar-row sidebar-nav-item group flex items-center gap-2 w-full text-sm font-medium transition-colors duration-150",
+        "sidebar-row sidebar-nav-item group flex items-center gap-2 w-full text-sm font-medium transition-colors duration-75",
         "text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground",
       )}
     >
-      <SidebarAutomationsIcon className="h-4 w-4 shrink-0" />
+      <SidebarAutomationsIcon className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
       <span className="flex-1 text-left">Automations</span>
       <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150" />
     </button>
@@ -1728,8 +1689,8 @@ const SidebarHeader = memo(function SidebarHeader({
                   suppressHydrationWarning
                 >
                   <div className="flex items-center gap-2 min-w-0 max-w-full">
-                    <div className="sidebar-brand-mark flex h-4 w-4 items-center justify-center flex-shrink-0 rounded-sm">
-                      <Logo className="w-4 h-4 text-foreground" />
+                    <div className="flex h-5 w-6 items-center justify-center flex-shrink-0">
+                      <Logo className="w-6 h-4 text-foreground" />
                     </div>
                     <div className="min-w-0 flex-1 overflow-hidden">
                       <div className="text-sm font-medium leading-snug text-foreground truncate">
@@ -1967,13 +1928,13 @@ const SidebarHeader = memo(function SidebarHeader({
                 onClick={onToggleSearch}
                 aria-label="Search chats and commands"
                 className={cn(
-                  "no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors duration-150",
+                  "no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors duration-150",
                   searchOpen
                     ? "bg-[var(--sidebar-selected)] text-foreground"
                     : "text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground",
                 )}
               >
-                <SearchIcon className="h-3.5 w-3.5" />
+                <SidebarSearchIcon className={cn("h-4 w-4", searchOpen ? "opacity-100" : "opacity-50")} aria-hidden="true" />
               </button>
             </TooltipTrigger>
             <TooltipContent>Search chats and commands</TooltipContent>
@@ -1986,9 +1947,9 @@ const SidebarHeader = memo(function SidebarHeader({
                   type="button"
                   onClick={onToggleSidebar}
                   aria-label="Close sidebar"
-                  className="no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground"
+                  className="no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground"
                 >
-                  <IconDoubleChevronLeft className="h-3.5 w-3.5" />
+                  <IconCloseSidebar className="h-4 w-4" />
                 </button>
               </TooltipTrigger>
               <TooltipContent>
@@ -2004,9 +1965,9 @@ const SidebarHeader = memo(function SidebarHeader({
               <button
                 type="button"
                 onClick={onNewThread}
-                className="sidebar-row sidebar-new-thread no-drag flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors"
+                className="sidebar-row sidebar-new-thread no-drag flex w-full items-center gap-2 text-left text-sm font-medium text-muted-foreground transition-colors duration-75 hover:text-foreground"
               >
-                <SquarePen className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                <SidebarNewThreadIcon className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
                 <span>New thread</span>
               </button>
             </TooltipTrigger>
@@ -3709,20 +3670,20 @@ export function AgentsSidebar({
       {/* Primary navigation stays separate from the project tree. */}
       <nav aria-label="Main navigation" className="px-2 pb-[var(--sb-section)] flex-shrink-0 space-y-1">
         <SidebarNavItem
-          icon={Home}
+          icon={SidebarHomeIcon}
           label="Home"
           isActive={isHomeActive}
           onClick={handleOpenHome}
         />
         <SidebarNavItem
-          icon={GitPullRequest}
+          icon={SidebarPullRequestsIcon}
           label="Pull requests"
           isActive={desktopView === "pull-requests"}
           onClick={handleOpenPullRequests}
         />
         {kanbanEnabled && (
           <SidebarNavItem
-            icon={Columns3}
+            icon={SidebarKanbanIcon}
             label="Kanban"
             isActive={isKanbanActive}
             onClick={handleOpenKanban}
@@ -3738,7 +3699,7 @@ export function AgentsSidebar({
         <InboxButton />
         <AutomationsButton />
         <SidebarNavItem
-          icon={SettingsIcon}
+          icon={SidebarSettingsIcon}
           label="Settings"
           isActive={false}
           onClick={() => {
@@ -3870,7 +3831,7 @@ export function AgentsSidebar({
                             <button
                               type="button"
                               onClick={handleNewAgent}
-                              className="ml-auto flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+                              className="ml-auto flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
                               aria-label="New thread"
                             >
                               <PlusIcon className="h-3.5 w-3.5" />
@@ -3984,13 +3945,13 @@ export function AgentsSidebar({
             }}
             className="px-2 pb-3"
           >
-            <div className="flex items-center">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => window.open(FEEDBACK_URL, "_blank")}
-                className="sidebar-row flex w-full items-center gap-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground"
+                className="sidebar-row inline-flex w-fit max-w-full shrink-0 items-center gap-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground"
               >
-                <QuestionCircleIcon className="h-4 w-4 shrink-0" />
+                <SidebarFeedbackIcon className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
                 <span>Feedback</span>
               </button>
               {/* Invisible anchor - keeps the archive popover positioned near the

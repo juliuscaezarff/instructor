@@ -13,7 +13,7 @@
   --sb-icon: 1rem;
   --sb-gap: 0.5rem;
   --sb-row: 1.75rem;
-  --sb-radius: 0.375rem;
+  --sb-radius: 0.625rem;
   --sb-inset: 0.75rem;
   --sb-section: calc(var(--sb-row) / 2);
   --sidebar-background: hsl(var(--tl-background));
@@ -47,11 +47,6 @@
   padding-inline-end: 0;
 }
 
-.instructor-sidebar .sidebar-brand-mark {
-  background: hsl(var(--foreground) / 0.08);
-  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.06);
-}
-
 .instructor-sidebar .sidebar-new-thread {
   background: transparent;
 }
@@ -65,14 +60,6 @@
 .instructor-sidebar :is(button, [role="button"]):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -2px;
-}
-
-.instructor-sidebar .sidebar-nav-item svg {
-  stroke-width: 1.5;
-}
-
-.instructor-sidebar .sidebar-nav-item[aria-current="page"] svg {
-  stroke-width: 2;
 }
 
 .instructor-sidebar .sidebar-scroll-fade {
