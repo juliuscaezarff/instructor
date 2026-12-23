@@ -332,11 +332,8 @@ function getFirstSubChatId(
   return sorted[0]?.id ?? null
 }
 
-// Layout constants for chat header and sticky messages
+// Layout constants for the chat header
 const CHAT_LAYOUT = {
-  // Sticky message top position (title is now in flex above scroll, so top-0)
-  stickyTopDesktop: "top-0",
-  stickyTopMobile: "top-0", // Mobile (flex header, so top-0)
   headerPadding: "p-2 pt-1.5",
 } as const
 
@@ -2221,12 +2218,20 @@ const ChatViewInner = memo(function ChatViewInner({
 
   // Use subChatId as stable key to prevent HMR-induced duplicate resume requests
   // resume: !!streamId to reconnect to active streams (background streaming support)
-  const { messages, sendMessage, status, stop, regenerate, setMessages } = useChat({
+  const { messages, sendMessage: sendChatMessage, status, stop, regenerate, setMessages } = useChat({
     id: subChatId,
     chat,
     resume: !!streamId,
     experimental_throttle: 50,  // Throttle updates to reduce re-renders during streaming
   })
+
+  const sendMessage = useCallback<typeof sendChatMessage>((message, options) => {
+    if (!message) return sendChatMessage(message, options)
+    return sendChatMessage({
+      ...message,
+      metadata: { ...message.metadata, createdAt: message.metadata?.createdAt ?? new Date().toISOString() },
+    }, options)
+  }, [sendChatMessage])
 
   // Refs for useChat functions to keep callbacks stable across renders
   const sendMessageRef = useRef(sendMessage)
@@ -4157,11 +4162,6 @@ const ChatViewInner = memo(function ChatViewInner({
     }
   }, [subChatId, setPendingPlanApprovals])
 
-  // Compute sticky top class for user messages
-  const stickyTopClass = isMobile
-    ? CHAT_LAYOUT.stickyTopMobile
-    : CHAT_LAYOUT.stickyTopDesktop
-
   // Sync messages to Jotai store for isolated rendering
   // CRITICAL: Only sync from the ACTIVE tab to prevent overwriting global atoms
   // Each tab has its own useChat() instance, but global atoms (messageIdsAtom, etc.) are shared.
@@ -4232,7 +4232,7 @@ const ChatViewInner = memo(function ChatViewInner({
           }
 
           if (targetElement) {
-            // Check if this is inside a sticky user message container
+            // Scroll user-message matches with their enclosing conversation turn.
             const stickyParent = targetElement.closest("[data-user-message-id]")
             if (stickyParent) {
               const messageGroupWrapper = stickyParent.parentElement
@@ -4432,7 +4432,6 @@ const ChatViewInner = memo(function ChatViewInner({
               chatId={parentChatId}
               isMobile={isMobile}
               sandboxSetupStatus={sandboxSetupStatus}
-              stickyTopClass={stickyTopClass}
               sandboxSetupError={sandboxSetupError}
               onRetrySetup={onRetrySetup}
               UserBubbleComponent={AgentUserMessageBubble}
