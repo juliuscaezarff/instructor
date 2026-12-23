@@ -36,32 +36,32 @@ export const FALLBACK_CLAUDE_MODELS: ClaudeModelOption[] = [
 // plain model IDs because the legacy ACP bridge cannot set modern config options.
 export const FALLBACK_CODEX_MODELS: CodexModelOption[] = [
   {
-    id: "gpt-6-astra",
-    name: "GPT-6 Astra",
+    id: "gpt-6.2-sol",
+    name: "GPT-6.2 Sol",
     thinkings: ["high"],
     thinkingInModelId: false,
   },
   {
-    id: "gpt-5.6-sol",
-    name: "GPT-5.6 Sol",
+    id: "gpt-6.3-astra",
+    name: "GPT-6.3 Astra",
     thinkings: ["high"],
     thinkingInModelId: false,
   },
   {
-    id: "gpt-5.6-terra",
-    name: "GPT-5.6 Terra",
+    id: "gpt-6.2-astra",
+    name: "GPT-6.2 Astra",
     thinkings: ["high"],
     thinkingInModelId: false,
   },
   {
-    id: "gpt-5.6-luna",
-    name: "GPT-5.6 Luna",
+    id: "gpt-6.1-sol",
+    name: "GPT-6.1 Sol",
     thinkings: ["high"],
     thinkingInModelId: false,
   },
   {
-    id: "gpt-5.5",
-    name: "GPT-5.5",
+    id: "gpt-6-luna",
+    name: "GPT-6 Luna",
     thinkings: ["high"],
     thinkingInModelId: false,
   },
@@ -71,6 +71,32 @@ export type AdvertisedCodexModel = {
   modelId: string
   name: string
   description?: string | null
+}
+
+type CodexConfigOption = {
+  category?: string | null
+  currentValue?: string
+  options?: Array<
+    | { value: string; name: string; description?: string | null }
+    | { options: Array<{ value: string; name: string; description?: string | null }> }
+  >
+}
+
+export function getAdvertisedCodexModels(
+  configOptions: readonly CodexConfigOption[] | null | undefined,
+): { models: AdvertisedCodexModel[]; currentModelId: string | null } {
+  const modelOption = configOptions?.find((option) => option.category === "model")
+  const options = modelOption?.options?.flatMap((option) =>
+    "options" in option ? option.options : [option],
+  ) ?? []
+  return {
+    models: options.map((option) => ({
+      modelId: option.value,
+      name: option.name,
+      description: option.description,
+    })),
+    currentModelId: modelOption?.currentValue ?? null,
+  }
 }
 
 export function resolveAvailableModel<T extends { id: string }>(
