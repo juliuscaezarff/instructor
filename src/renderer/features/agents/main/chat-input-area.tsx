@@ -69,7 +69,11 @@ import {
   clearSubChatDraft,
   saveSubChatDraftWithAttachments,
 } from "../lib/drafts"
-import { resolveAvailableModel, type CodexThinkingLevel } from "../lib/models"
+import {
+  getCatalogSelectionUpdate,
+  resolveAvailableModel,
+  type CodexThinkingLevel,
+} from "../lib/models"
 import { useAvailableAgentModels } from "../hooks/use-available-agent-models"
 import type { DiffTextContext, SelectedTextContext } from "../lib/queue-utils"
 import {
@@ -418,17 +422,22 @@ export const ChatInputArea = memo(function ChatInputArea({
 
   // Sync selectedModel when atom value changes (e.g., after localStorage hydration)
   useEffect(() => {
-    const storedModel = availableModels.models.find((m) => m.id === lastSelectedModelId)
     const model = resolveAvailableModel(availableModels.models, lastSelectedModelId)
     if (model && model.id !== selectedModel?.id) {
       setSelectedModel(model)
     }
-    if (!availableModels.isLoading && !storedModel && model) {
-      setLastSelectedModelId(model.id)
-    }
+    const update = getCatalogSelectionUpdate(
+      availableModels.models.map((item) => item.id),
+      lastSelectedModelId,
+      model?.id,
+      availableModels.sources.claude,
+      availableModels.isLoading,
+    )
+    if (update) setLastSelectedModelId(update)
   }, [
     availableModels.isLoading,
     availableModels.models,
+    availableModels.sources.claude,
     lastSelectedModelId,
     selectedModel?.id,
     setLastSelectedModelId,
@@ -472,14 +481,17 @@ export const ChatInputArea = memo(function ChatInputArea({
   }, [selectedCodexModel, lastSelectedCodexThinking])
 
   useEffect(() => {
-    if (
-      !availableModels.isLoading &&
-      !codexUiModels.some((model) => model.id === lastSelectedCodexModelId)
-    ) {
-      setLastSelectedCodexModelId(selectedCodexModel.id)
-    }
+    const update = getCatalogSelectionUpdate(
+      codexUiModels.map((model) => model.id),
+      lastSelectedCodexModelId,
+      selectedCodexModel.id,
+      availableModels.sources.codex,
+      availableModels.isLoading,
+    )
+    if (update) setLastSelectedCodexModelId(update)
   }, [
     availableModels.isLoading,
+    availableModels.sources.codex,
     codexUiModels,
     lastSelectedCodexModelId,
     selectedCodexModel.id,
@@ -487,16 +499,17 @@ export const ChatInputArea = memo(function ChatInputArea({
   ])
 
   useEffect(() => {
-    if (
-      selectedCodexModel.thinkings.includes(
-        lastSelectedCodexThinking as CodexThinkingLevel,
-      )
-    ) {
-      return
-    }
-
-    setLastSelectedCodexThinking(selectedCodexThinking)
+    const update = getCatalogSelectionUpdate(
+      selectedCodexModel.thinkings,
+      lastSelectedCodexThinking,
+      selectedCodexThinking,
+      availableModels.sources.codex,
+      availableModels.isLoading,
+    )
+    if (update) setLastSelectedCodexThinking(update)
   }, [
+    availableModels.isLoading,
+    availableModels.sources.codex,
     selectedCodexModel,
     lastSelectedCodexThinking,
     selectedCodexThinking,

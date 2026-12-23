@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 
 import {
   FALLBACK_CODEX_MODELS,
+  getCatalogSelectionUpdate,
   getCodexModelId,
   normalizeAdvertisedCodexModels,
   resolveAvailableModel,
@@ -47,5 +48,26 @@ describe("agent model catalogs", () => {
 
     expect(resolveAvailableModel(models, "retired-model")).toEqual(models[0])
     expect(resolveAvailableModel(models, "other-model")).toEqual(models[1])
+  })
+
+  it("preserves saved model and reasoning preferences while loading or using a fallback catalog", () => {
+    const fallbackModels = ["fallback-model"]
+    const fallbackThinking = ["high"]
+
+    for (const [source, loading] of [
+      ["fallback", true],
+      ["fallback", false],
+      ["provider", true],
+    ] as const) {
+      expect(getCatalogSelectionUpdate(fallbackModels, "saved-model", "fallback-model", source, loading)).toBeUndefined()
+      expect(getCatalogSelectionUpdate(fallbackThinking, "low", "high", source, loading)).toBeUndefined()
+    }
+  })
+
+  it("only replaces unavailable selections after the provider confirms the catalog", () => {
+    expect(getCatalogSelectionUpdate(["current", "other"], "retired", "current", "provider", false)).toBe("current")
+    expect(getCatalogSelectionUpdate(["low", "high"], "low", "high", "provider", false)).toBeUndefined()
+    expect(getCatalogSelectionUpdate(["high"], "low", "high", "provider", false)).toBe("high")
+    expect(getCatalogSelectionUpdate([], "saved", "fallback", "provider", false)).toBeUndefined()
   })
 })

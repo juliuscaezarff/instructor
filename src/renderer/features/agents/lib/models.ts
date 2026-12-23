@@ -3,6 +3,7 @@ export {
   FALLBACK_CODEX_MODELS as CODEX_MODELS,
   formatCodexThinkingLabel,
   getCodexModelId,
+  getCatalogSelectionUpdate,
   resolveAvailableModel,
   type ClaudeModelOption,
   type CodexModelOption as CodexModel,

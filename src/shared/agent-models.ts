@@ -80,6 +80,21 @@ export function resolveAvailableModel<T extends { id: string }>(
   return models.find((model) => model.id === selectedId) ?? models[0]
 }
 
+/** Persist a replacement only when the provider has confirmed its catalog. */
+export function getCatalogSelectionUpdate<T extends string>(
+  available: readonly T[],
+  selected: T,
+  replacement: T | undefined,
+  source: "provider" | "fallback",
+  isLoading: boolean,
+): T | undefined {
+  if (isLoading || source !== "provider" || !replacement) return undefined
+  if (available.includes(selected) || !available.includes(replacement)) {
+    return undefined
+  }
+  return replacement
+}
+
 export function normalizeAdvertisedCodexModels(
   advertised: AdvertisedCodexModel[] | null | undefined,
 ): CodexModelOption[] {
