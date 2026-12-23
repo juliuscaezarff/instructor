@@ -34,8 +34,8 @@
     "postinstall": "node scripts/patch-electron-dev.mjs && node scripts/patch-acp-provider.mjs"
   },
   "dependencies": {
-    "@ai-sdk/react": "^3.0.14",
     "@agentclientprotocol/codex-acp": "2.17.0",
+    "@ai-sdk/react": "^3.0.14",
     "@anthropic-ai/claude-agent-sdk": "0.2.45",
     "@git-diff-view/react": "^0.0.35",
     "@git-diff-view/shiki": "^0.0.36",
@@ -44,6 +44,7 @@
     "@mcpc-tech/acp-ai-provider": "^0.3.9",
     "@modelcontextprotocol/sdk": "^1.25.3",
     "@monaco-editor/react": "^4.7.0",
+    "@phosphor-icons/react": "^2.1.10",
     "@pierre/diffs": "^1.0.10",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
