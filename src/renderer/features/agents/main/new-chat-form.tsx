@@ -15,7 +15,6 @@ import {
 } from "../../../components/ui/dropdown-menu"
 import {
   AgentIcon,
-  AttachIcon,
   BranchIcon,
   CheckIcon,
   IconChevronDown,
@@ -1755,7 +1754,7 @@ export function NewChatForm({
               >
                 <PromptInput
                   className={cn(
-                    "border bg-input-background relative z-10 p-2 rounded-xl transition-[border-color,box-shadow] duration-150",
+                    "relative z-10 gap-2 rounded-[16px] border bg-input-background p-3 transition-[border-color,box-shadow] duration-150",
                     isDragOver && "ring-2 ring-primary/50 border-primary/50",
                     isFocused && !isDragOver && "ring-2 ring-primary/50",
                   )}
@@ -1802,7 +1801,7 @@ export function NewChatForm({
                           }
                         }}
                       >
-                        <DropdownMenuTrigger className="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out rounded-md hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70">
+                        <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70">
                           {agentMode === "plan" ? (
                             <PlanIcon className="h-3.5 w-3.5" />
                           ) : (
@@ -1814,7 +1813,7 @@ export function NewChatForm({
                         <DropdownMenuContent
                           align="start"
                           sideOffset={6}
-                          className="!min-w-[116px] !w-[116px]"
+                          className="!min-w-[160px] !w-[160px] rounded-xl p-1"
                           onCloseAutoFocus={(e) => e.preventDefault()}
                         >
                           <DropdownMenuItem
@@ -1828,7 +1827,7 @@ export function NewChatForm({
                               setAgentMode("agent")
                               setModeDropdownOpen(false)
                             }}
-                            className="justify-between gap-2"
+                            className="mx-0 min-h-[30px] justify-between gap-2 rounded-lg px-2 py-1 text-[13px]"
                             onMouseEnter={(e) => {
                               if (tooltipTimeoutRef.current) {
                                 clearTimeout(tooltipTimeoutRef.current)
@@ -1866,7 +1865,7 @@ export function NewChatForm({
                             }}
                           >
                             <div className="flex items-center gap-2">
-                              <AgentIcon className="w-4 h-4 text-muted-foreground" />
+                              <AgentIcon className="h-3.5 w-3.5 text-muted-foreground" />
                               <span>Agent</span>
                             </div>
                             {agentMode !== "plan" && (
@@ -1884,7 +1883,7 @@ export function NewChatForm({
                               setAgentMode("plan")
                               setModeDropdownOpen(false)
                             }}
-                            className="justify-between gap-2"
+                            className="mx-0 min-h-[30px] justify-between gap-2 rounded-lg px-2 py-1 text-[13px]"
                             onMouseEnter={(e) => {
                               if (tooltipTimeoutRef.current) {
                                 clearTimeout(tooltipTimeoutRef.current)
@@ -1921,7 +1920,7 @@ export function NewChatForm({
                             }}
                           >
                             <div className="flex items-center gap-2">
-                              <PlanIcon className="w-4 h-4 text-muted-foreground" />
+                              <PlanIcon className="h-3.5 w-3.5 text-muted-foreground" />
                               <span>Plan</span>
                             </div>
                             {agentMode === "plan" && (
@@ -2038,11 +2037,12 @@ export function NewChatForm({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 rounded-sm outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+                          className="h-7 w-7 rounded-full text-muted-foreground outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+                          aria-label="Attach files"
                           onClick={() => fileInputRef.current?.click()}
                           disabled={images.length >= 5 && files.length >= 10}
                         >
-                          <AttachIcon className="h-4 w-4" />
+                          <Plus className="size-3.5" />
                         </Button>
                       )}
                       <div className="ml-1">
@@ -2095,10 +2095,10 @@ export function NewChatForm({
                     >
                       <PopoverTrigger asChild>
                         <button
-                          className="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out rounded-md hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+                          className="flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-sm text-muted-foreground hover:text-foreground transition-[background-color,color] duration-150 ease-out hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
                           disabled={branchesQuery.isLoading}
                         >
-                          <BranchIcon className="w-4 h-4" />
+                          <BranchIcon className="h-3.5 w-3.5 shrink-0" />
                           <span className="truncate max-w-[100px]">
                             {selectedBranch ||
                               branchesQuery.data?.defaultBranch ||
@@ -2107,9 +2107,9 @@ export function NewChatForm({
                           <IconChevronDown className="w-3 h-3 opacity-50" />
                         </button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-80 p-0" align="start">
+                      <PopoverContent className="w-72 max-w-[calc(100vw-2rem)] rounded-xl p-0" align="start">
                         {/* Search input with Create button */}
-                        <div className="flex items-center gap-1.5 h-7 px-1.5 mx-1 my-1 rounded-md bg-muted/50">
+                        <div className="flex items-center gap-1.5 h-7 px-1.5 mx-1 my-1 rounded-lg bg-muted/50">
                           <SearchIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                           <input
                             type="text"
@@ -2143,7 +2143,7 @@ export function NewChatForm({
                         ) : (
                           <div
                             ref={branchListRef}
-                            className="overflow-auto py-1 scrollbar-hide"
+                            className="overflow-auto overscroll-contain py-1 scrollbar-hide"
                             style={{
                               height: Math.min(
                                 filteredBranches.length * 32 + 8,
@@ -2176,17 +2176,15 @@ export function NewChatForm({
                                         setBranchSearch("")
                                       }}
                                       className={cn(
-                                        "flex items-center gap-1.5 w-[calc(100%-8px)] mx-1 px-1.5 text-sm text-left absolute left-0 top-0 rounded-md cursor-default select-none outline-none transition-colors",
-                                        isSelected
-                                          ? "dark:bg-neutral-800 text-foreground"
-                                          : "dark:hover:bg-neutral-800 hover:text-foreground",
+                                        "flex items-center gap-1.5 w-[calc(100%-8px)] mx-1 px-2 text-[13px] text-left absolute left-0 top-0 rounded-lg cursor-default select-none outline-none transition-colors hover:bg-accent dark:hover:bg-neutral-800 hover:text-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
+                                        isSelected && "text-foreground",
                                       )}
                                       style={{
                                         height: `${virtualItem.size}px`,
                                         transform: `translateY(${virtualItem.start}px)`,
                                       }}
                                     >
-                                      <BranchIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+                                      <BranchIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                                       <span className="truncate flex-1">
                                         {branch.name}
                                       </span>
@@ -2213,7 +2211,7 @@ export function NewChatForm({
                                         </span>
                                       )}
                                       {isSelected && (
-                                        <CheckIcon className="h-4 w-4 shrink-0 ml-auto" />
+                                        <CheckIcon className="h-3.5 w-3.5 shrink-0 ml-auto" />
                                       )}
                                     </button>
                                   )
