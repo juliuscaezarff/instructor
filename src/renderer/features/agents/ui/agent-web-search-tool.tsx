@@ -80,7 +80,6 @@ export const AgentWebSearchTool = memo(function AgentWebSearchTool({
           {isPending ? (
             <TextShimmer
               as="span"
-              duration={1.2}
               className="text-xs text-muted-foreground"
             >
               Searching
