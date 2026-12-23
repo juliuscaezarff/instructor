@@ -434,7 +434,7 @@ export const chatsRouter = router({
       // Create initial sub-chat with user message (AI SDK format)
       // If initialMessageParts is provided, use it; otherwise fallback to text-only message
       let initialMessages = "[]"
-      const initialMetadata = input.model ? { model: input.model } : undefined
+      const initialMetadata = { createdAt: new Date().toISOString(), ...(input.model ? { model: input.model } : {}) }
 
       if (input.initialMessageParts && input.initialMessageParts.length > 0) {
         initialMessages = JSON.stringify([
