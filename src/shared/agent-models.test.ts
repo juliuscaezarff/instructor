@@ -3,12 +3,29 @@ import { describe, expect, it } from "bun:test"
 import {
   FALLBACK_CODEX_MODELS,
   getCatalogSelectionUpdate,
+  getAdvertisedCodexModels,
   getCodexModelId,
   normalizeAdvertisedCodexModels,
   resolveAvailableModel,
 } from "./agent-models"
 
 describe("agent model catalogs", () => {
+  it("extracts models advertised by modern ACP sessions, including groups", () => {
+    expect(getAdvertisedCodexModels([
+      { category: "mode", currentValue: "agent", options: [] },
+      { category: "model", currentValue: "model-a", options: [
+        { value: "model-a", name: "Model A" },
+        { options: [{ value: "model-b", name: "Model B", description: "Example" }] },
+      ] },
+    ])).toEqual({
+      models: [
+        { modelId: "model-a", name: "Model A", description: undefined },
+        { modelId: "model-b", name: "Model B", description: "Example" },
+      ],
+      currentModelId: "model-a",
+    })
+  })
+
   it("uses the maintained fallback catalog when ACP discovery is unavailable", () => {
     expect(normalizeAdvertisedCodexModels(undefined)).toEqual(
       FALLBACK_CODEX_MODELS,
