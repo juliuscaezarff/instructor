@@ -120,7 +120,7 @@ function TabButton({ tab, isActive, onClick }: TabButtonProps) {
     <button
       onClick={onClick}
       className={cn(
-        "inline-flex items-center whitespace-nowrap transition-colors duration-75 cursor-pointer w-full justify-start gap-2 text-left px-3 py-1.5 text-sm h-7 rounded-md",
+        "inline-flex items-center whitespace-nowrap transition-colors duration-75 cursor-pointer w-full justify-start gap-2 text-left px-3 py-1.5 text-sm h-7 rounded-[10px]",
         "outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70",
         isActive
           ? "bg-foreground/5 text-foreground font-medium"
@@ -192,7 +192,7 @@ export function SettingsSidebar() {
       <div className="px-2 pt-3 pb-2">
         <button
           onClick={handleBack}
-          className="inline-flex items-center gap-2 w-full text-left px-3 py-1.5 text-sm h-7 rounded-md text-muted-foreground hover:text-foreground font-medium transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 w-full text-left px-3 py-1.5 text-sm h-7 rounded-[10px] text-muted-foreground hover:bg-foreground/5 hover:text-foreground font-medium transition-colors cursor-pointer outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
         >
           <ChevronLeft className="h-4 w-4" />
           <span>Back</span>
