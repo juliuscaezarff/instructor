@@ -6,10 +6,11 @@ import { app } from "electron"
 import { spawn, type ChildProcess } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
-import { basename, dirname, join, sep } from "node:path"
+import { basename, join, sep } from "node:path"
 import { z } from "zod"
 import {
   FALLBACK_CODEX_MODELS,
+  getAdvertisedCodexModels,
   normalizeAdvertisedCodexModels,
 } from "../../../../shared/agent-models"
 import { getClaudeShellEnvironment } from "../../claude/env"
@@ -33,6 +34,7 @@ type CodexProviderSession = {
   cwd: string
   authFingerprint: string | null
   mcpFingerprint: string
+  modelId: string
 }
 
 type CodexLoginSessionState =
@@ -120,7 +122,7 @@ const AUTH_HINTS = [
   "401",
   "403",
 ]
-const DEFAULT_CODEX_MODEL = "gpt-5.6-sol"
+const DEFAULT_CODEX_MODEL = "gpt-6.2-sol"
 const CODEX_MODEL_DISCOVERY_TIMEOUT_MS = 15_000
 const CODEX_MCP_TOOLS_FETCH_TIMEOUT_MS = 40_000
 
@@ -149,28 +151,6 @@ const codexMcpListEntrySchema = z
 
 type CodexMcpListEntry = z.infer<typeof codexMcpListEntrySchema>
 
-function getCodexPackageName(): string {
-  const platform = process.platform
-  const arch = process.arch
-
-  if (platform === "darwin") {
-    if (arch === "arm64") return "@zed-industries/codex-acp-darwin-arm64"
-    if (arch === "x64") return "@zed-industries/codex-acp-darwin-x64"
-  }
-
-  if (platform === "linux") {
-    if (arch === "arm64") return "@zed-industries/codex-acp-linux-arm64"
-    if (arch === "x64") return "@zed-industries/codex-acp-linux-x64"
-  }
-
-  if (platform === "win32") {
-    if (arch === "arm64") return "@zed-industries/codex-acp-win32-arm64"
-    if (arch === "x64") return "@zed-industries/codex-acp-win32-x64"
-  }
-
-  throw new Error(`Unsupported platform/arch for codex-acp: ${platform}/${arch}`)
-}
-
 function toUnpackedAsarPath(filePath: string): string {
   const unpackedPath = filePath.replace(
     `${sep}app.asar${sep}`,
@@ -184,18 +164,8 @@ function toUnpackedAsarPath(filePath: string): string {
   return filePath
 }
 
-function resolveCodexAcpBinaryPath(): string {
-  const packageName = getCodexPackageName()
-  const binaryName = process.platform === "win32" ? "codex-acp.exe" : "codex-acp"
-  const codexPackageRoot = dirname(
-    require.resolve("@zed-industries/codex-acp/package.json"),
-  )
-  const resolvedPath = require.resolve(`${packageName}/bin/${binaryName}`, {
-    // Resolve relative to the wrapper package so nested optional deps work in packaged apps.
-    paths: [codexPackageRoot],
-  })
-
-  return toUnpackedAsarPath(resolvedPath)
+function resolveCodexAcpScriptPath(): string {
+  return toUnpackedAsarPath(require.resolve("@agentclientprotocol/codex-acp"))
 }
 
 function resolveBundledCodexCliPath(): string {
@@ -851,12 +821,6 @@ function preprocessCodexModelName(params: {
   modelId: string
   authConfig?: { apiKey: string }
 }): string {
-  // Migrate the retired UI default used by earlier Instructor builds. The
-  // bundled Codex ACP now advertises gpt-5.6-sol as its current model.
-  if (/^gpt-5\.3-codex(?:\/(?:low|medium|high|xhigh))?$/.test(params.modelId)) {
-    return DEFAULT_CODEX_MODEL
-  }
-
   const hasAppManagedApiKey = Boolean(params.authConfig?.apiKey?.trim())
   if (!hasAppManagedApiKey) {
     return params.modelId
@@ -889,6 +853,10 @@ function buildCodexProviderEnv(authConfig?: { apiKey: string }): Record<string, 
       env[key] = value
     }
   }
+
+  // The adapter and its Codex launcher are JavaScript processes. In the
+  // desktop app they use Electron's executable as a Node runtime.
+  if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1"
 
   const apiKey = authConfig?.apiKey?.trim()
   if (!apiKey) {
@@ -973,16 +941,17 @@ function buildModelMessageContent(
   return content
 }
 
-function getOrCreateProvider(params: {
+async function getOrCreateProvider(params: {
   subChatId: string
   cwd: string
   mcpServers: CodexMcpServerForSession[]
   mcpFingerprint: string
+  modelId: string
   existingSessionId?: string
   authConfig?: {
     apiKey: string
   }
-}): ACPProvider {
+}): Promise<ACPProvider> {
   const authFingerprint = getAuthFingerprint(params.authConfig)
   const existing = providerSessions.get(params.subChatId)
 
@@ -992,6 +961,12 @@ function getOrCreateProvider(params: {
     existing.authFingerprint === authFingerprint &&
     existing.mcpFingerprint === params.mcpFingerprint
   ) {
+    // The ACP provider only applies languageModel(modelId) when starting a
+    // session. Explicitly update an existing session when the user switches.
+    if (existing.modelId !== params.modelId && existing.provider.getSessionId()) {
+      await existing.provider.setModel(params.modelId)
+    }
+    existing.modelId = params.modelId
     return existing.provider
   }
 
@@ -1008,7 +983,8 @@ function getOrCreateProvider(params: {
     : params.existingSessionId
 
   const provider = createACPProvider({
-    command: resolveCodexAcpBinaryPath(),
+    command: process.execPath,
+    args: [resolveCodexAcpScriptPath()],
     env: buildCodexProviderEnv(params.authConfig),
     authMethodId: getCodexAuthMethodId(params.authConfig),
     session: {
@@ -1026,6 +1002,7 @@ function getOrCreateProvider(params: {
     cwd: params.cwd,
     authFingerprint,
     mcpFingerprint: params.mcpFingerprint,
+    modelId: params.modelId,
   })
 
   return provider
@@ -1054,7 +1031,8 @@ export const codexRouter = router({
     )
     .query(async ({ input }) => {
       const provider = createACPProvider({
-        command: resolveCodexAcpBinaryPath(),
+        command: process.execPath,
+        args: [resolveCodexAcpScriptPath()],
         env: buildCodexProviderEnv(input?.authConfig),
         authMethodId: getCodexAuthMethodId(input?.authConfig),
         session: {
@@ -1073,10 +1051,12 @@ export const codexRouter = router({
             )
           }),
         ])
-        const models = normalizeAdvertisedCodexModels(
-          session.models?.availableModels,
-        )
-        const currentModelId = session.models?.currentModelId ?? null
+        const configCatalog = getAdvertisedCodexModels(session.configOptions)
+        const advertisedModels = configCatalog.models.length
+          ? configCatalog.models
+          : session.models?.availableModels
+        const models = normalizeAdvertisedCodexModels(advertisedModels)
+        const currentModelId = configCatalog.currentModelId ?? session.models?.currentModelId ?? null
         const currentBaseId = currentModelId?.replace(
           /\/(?:none|minimal|low|medium|high|xhigh|max|ultra)$/,
           "",
@@ -1088,7 +1068,7 @@ export const codexRouter = router({
         return {
           models: orderedModels,
           currentModelId,
-          source: session.models?.availableModels?.length
+          source: advertisedModels?.length
             ? ("provider" as const)
             : ("fallback" as const),
         }
@@ -1505,7 +1485,7 @@ export const codexRouter = router({
                 id: crypto.randomUUID(),
                 role: "user",
                 parts: buildUserParts(input.prompt, input.images),
-                metadata: { model: metadataModel },
+                metadata: { model: metadataModel, createdAt: new Date().toISOString() },
               }
 
               messagesForStream = [...existingMessages, userMessage]
@@ -1543,9 +1523,10 @@ export const codexRouter = router({
               console.error("[codex] Failed to resolve MCP servers:", mcpError)
             }
 
-            const provider = getOrCreateProvider({
+            const provider = await getOrCreateProvider({
               subChatId: input.subChatId,
               cwd: input.cwd,
+              modelId: selectedModelId,
               mcpServers: mcpSnapshot.mcpServersForSession,
               mcpFingerprint: mcpSnapshot.fingerprint,
               existingSessionId:
@@ -1556,6 +1537,7 @@ export const codexRouter = router({
             })
 
             const startedAt = Date.now()
+            const messageCreatedAt = new Date(startedAt).toISOString()
 
             const result = streamText({
               model: provider.languageModel(selectedModelId),
@@ -1578,6 +1560,7 @@ export const codexRouter = router({
                 if (part.type === "finish") {
                   return {
                     model: metadataModel,
+                    createdAt: messageCreatedAt,
                     sessionId,
                     inputTokens: part.totalUsage.inputTokens,
                     outputTokens: part.totalUsage.outputTokens,
@@ -1590,11 +1573,12 @@ export const codexRouter = router({
                 if (sessionId) {
                   return {
                     model: metadataModel,
+                    createdAt: messageCreatedAt,
                     sessionId,
                   }
                 }
 
-                return { model: metadataModel }
+                return { model: metadataModel, createdAt: messageCreatedAt }
               },
               onFinish: ({ responseMessage, isContinuation }) => {
                 try {
