@@ -1,16 +1,11 @@
 "use client"
 
 import { useAtomValue } from "jotai"
-import { ListTree, MoreHorizontal } from "lucide-react"
-import { memo, useCallback, useContext, useMemo, useState } from "react"
+import { GitFork } from "lucide-react"
+import { memo, useCallback, useContext, useMemo } from "react"
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../../components/ui/dropdown-menu"
-import { CollapseIcon, ExpandIcon, PlanIcon } from "../../../components/ui/icons"
+import { PlanIcon } from "../../../components/ui/icons"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../components/ui/dropdown-menu"
 import { TextShimmer } from "../../../components/ui/text-shimmer"
 import { cn } from "../../../lib/utils"
 import { selectedProjectAtom, showMessageJsonAtom } from "../atoms"
@@ -44,6 +39,10 @@ import { useFileOpen } from "../mentions"
 import { GitActivityBadges } from "../ui/git-activity-badges"
 import { ForkContext } from "./isolated-message-group"
 import { MemoizedTextPart } from "./memoized-text-part"
+import { getMessageTime } from "../lib/message-time"
+import { getWebSearchMessageSources, normalizeWebSearchPart } from "../lib/web-search-data"
+import { groupActivityParts, summarizeToolActivity } from "../lib/activity-summary"
+import { AgentActivityGroup, AgentActivitySteps } from "../ui/agent-activity-steps"
 
 // Map first word of an ACP tool title to a canonical Claude Code tool type.
 // Codex tool calls arrive with type = "tool-Read README.md", "tool-Run echo ---",
@@ -81,7 +80,9 @@ function getAcpVerb(partType: string): string | null {
 // 1. Streaming: type="tool-acp.acp_provider_agent_dynamic_tool", input={toolName, args}
 // 2. Persisted/live: type="tool-Read README.md", input={toolName, args}
 function normalizeAcpParts(parts: any[]): any[] {
-  return parts.map((part) => {
+  return parts.map((rawPart) => {
+    const part = normalizeWebSearchPart(rawPart)
+    if (part.type === "tool-WebSearch") return part
     if (!part.type?.startsWith("tool-")) return part
 
     // Guard: only process ACP parts, not Claude Code parts.
@@ -157,7 +158,6 @@ const EXPLORING_TOOLS = new Set([
   "tool-Read",
   "tool-Grep",
   "tool-Glob",
-  "tool-WebSearch",
   "tool-WebFetch",
 ])
 
@@ -276,62 +276,6 @@ function groupTaskTools(parts: any[], nestedToolIds: Set<string>): any[] {
   return result
 }
 
-// Collapsible steps component
-interface CollapsibleStepsProps {
-  stepsCount: number
-  children: React.ReactNode
-  defaultExpanded?: boolean
-}
-
-function CollapsibleSteps({
-  stepsCount,
-  children,
-  defaultExpanded = false,
-}: CollapsibleStepsProps) {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded)
-
-  if (stepsCount === 0) return null
-
-  return (
-    <div className="mb-2" data-collapsible-steps="true">
-      <div
-        className="flex items-center justify-between rounded-md py-0.5 px-2 cursor-pointer hover:bg-muted/50 transition-colors"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ListTree className="w-3.5 h-3.5 flex-shrink-0" />
-          <span className="font-medium whitespace-nowrap">
-            {stepsCount} {stepsCount === 1 ? "step" : "steps"}
-          </span>
-        </div>
-        <button
-          className="p-1 rounded-md hover:bg-accent transition-[background-color,transform] duration-150 ease-out active:scale-95"
-          onClick={(e) => {
-            e.stopPropagation()
-            setIsExpanded(!isExpanded)
-          }}
-        >
-          <div className="relative w-4 h-4">
-            <ExpandIcon
-              className={cn(
-                "absolute inset-0 w-4 h-4 text-muted-foreground transition-[opacity,transform] duration-200 ease-out",
-                isExpanded ? "opacity-0 scale-75" : "opacity-100 scale-100",
-              )}
-            />
-            <CollapseIcon
-              className={cn(
-                "absolute inset-0 w-4 h-4 text-muted-foreground transition-[opacity,transform] duration-200 ease-out",
-                isExpanded ? "opacity-100 scale-100" : "opacity-0 scale-75",
-              )}
-            />
-          </div>
-        </button>
-      </div>
-      {isExpanded && <div className="mt-1 space-y-1.5">{children}</div>}
-    </div>
-  )
-}
-
 // ============================================================================
 // ASSISTANT MESSAGE ITEM - MEMOIZED BY MESSAGE ID + PARTS LENGTH
 // ============================================================================
@@ -353,6 +297,8 @@ interface MessageStateSnapshot {
   textLengths: number[]
   partStates: (string | undefined)[]
   lastPartInputJson: string | undefined
+  metadataJson: string | undefined
+  createdAt: string | undefined
 }
 const messageStateCache = new Map<string, MessageStateSnapshot>()
 
@@ -408,6 +354,8 @@ function areMessagePropsEqual(
     partStates: nextParts.map((p: any) => p.state),
     // Track tool input changes - this is critical for tool streaming!
     lastPartInputJson: lastPart?.input ? JSON.stringify(lastPart.input) : undefined,
+    metadataJson: next.message?.metadata ? JSON.stringify(next.message.metadata) : undefined,
+    createdAt: next.message?.createdAt ? String(next.message.createdAt) : undefined,
   }
 
   // Get cached state from previous render
@@ -437,6 +385,11 @@ function areMessagePropsEqual(
   if (cachedState.lastPartInputJson !== currentState.lastPartInputJson) {
     messageStateCache.set(msgId!, currentState)
     return false  // Tool input changed
+  }
+
+  if (cachedState.metadataJson !== currentState.metadataJson || cachedState.createdAt !== currentState.createdAt) {
+    messageStateCache.set(msgId!, currentState)
+    return false
   }
 
   // Compare ALL part states (detects Edit plan file streaming!)
@@ -612,6 +565,13 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
     return messageParts.slice(0, collapseBeforeIndex)
   }, [messageParts, shouldCollapse, collapseBeforeIndex])
 
+  const webSearchParts = messageParts.filter((part: any) =>
+    part.type === "tool-WebSearch" && !nestedToolIds.has(part.toolCallId),
+  )
+  const sources = getWebSearchMessageSources(messageParts)
+  const sourcesKey = JSON.stringify(sources)
+  const webSearchSources = useMemo(() => sources, [sourcesKey])
+
   const finalParts = useMemo(() => {
     if (!shouldCollapse || collapseBeforeIndex === -1) return messageParts
     return messageParts.slice(collapseBeforeIndex)
@@ -623,6 +583,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
   )
 
   const msgMetadata = message?.metadata as AgentMessageMetadata
+  const messageTime = getMessageTime(msgMetadata?.createdAt ?? message?.createdAt)
 
   const renderPart = useCallback((part: any, idx: number, isFinal = false) => {
     if (part.type === "step-start") return null
@@ -662,8 +623,9 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
           messageId={message.id}
           partIndex={idx}
           isFinalText={isFinalText}
-          visibleStepsCount={visibleStepsCount}
+          visibleStepsCount={webSearchParts.length ? 0 : visibleStepsCount}
           isStreaming={isTextStreaming}
+          citationSources={webSearchParts.length ? webSearchSources : undefined}
         />
       )
     }
@@ -718,7 +680,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
             <div key={idx} className="flex items-center gap-1.5 px-2 py-0.5">
               <span className="text-xs text-muted-foreground">
                 {isOpStreaming ? (
-                  <TextShimmer as="span" duration={1.2}>
+                  <TextShimmer as="span">
                     {isWrite ? "Creating plan..." : "Updating plan..."}
                   </TextShimmer>
                 ) : (
@@ -744,7 +706,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
 
     if (part.type === "tool-Edit") return <AgentEditTool key={idx} part={part} messageId={message.id} partIndex={idx} chatStatus={status} />
     if (part.type === "tool-Write") return <AgentEditTool key={idx} part={part} messageId={message.id} partIndex={idx} chatStatus={status} />
-    if (part.type === "tool-WebSearch") return <AgentWebSearchCollapsible key={idx} part={part} chatStatus={status} />
+    if (part.type === "tool-WebSearch") return null
     if (part.type === "tool-WebFetch") return <AgentWebFetchTool key={idx} part={part} chatStatus={status} />
     if (part.type === "tool-PlanWrite") return <AgentPlanTool key={idx} part={part} chatStatus={status} />
 
@@ -816,7 +778,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
     }
 
     return null
-  }, [nestedToolsMap, nestedToolIds, orphanToolCallIds, orphanFirstToolCallIds, orphanTaskGroups, collapseBeforeIndex, visibleStepsCount, status, isLastMessage, isStreaming, subChatId, message.id, planOpsSummary, shouldCollapse, lastCollapsedPlanOp])
+  }, [nestedToolsMap, nestedToolIds, orphanToolCallIds, orphanFirstToolCallIds, orphanTaskGroups, collapseBeforeIndex, visibleStepsCount, status, isLastMessage, isStreaming, subChatId, message.id, planOpsSummary, shouldCollapse, lastCollapsedPlanOp, webSearchParts.length, webSearchSources])
 
   if (!message) return null
 
@@ -827,41 +789,56 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
     >
       <div className="flex flex-col gap-1.5">
         {shouldCollapse && visibleStepsCount > 0 && (
-          <CollapsibleSteps stepsCount={visibleStepsCount}>
+          <AgentActivitySteps stepsCount={visibleStepsCount} durationMs={msgMetadata?.durationMs}>
             {(() => {
-              // Apply both grouping functions: first task tools, then exploring tools
               const taskGrouped = groupTaskTools(stepParts, nestedToolIds)
-              const grouped = groupExploringTools(taskGrouped, nestedToolIds)
-              return grouped.map((part: any, idx: number) => {
+              const grouped = groupExploringTools(taskGrouped, nestedToolIds).filter(
+                (part: any) => !part.toolCallId || !nestedToolIds.has(part.toolCallId),
+              )
+              const renderStep = (part: any, idx: number) => {
+                if (part.type === "tool-WebSearch") {
+                  return part === webSearchParts[0] ? (
+                    <AgentWebSearchCollapsible key="web-search" parts={webSearchParts} sources={webSearchSources} chatStatus={status} />
+                  ) : null
+                }
                 if (part.type === "exploring-group") {
-                  const isLast = idx === grouped.length - 1
-                  const isGroupStreaming = isStreaming && isLastMessage && isLast
                   return (
                     <AgentExploringGroup
                       key={idx}
                       parts={part.parts}
                       chatStatus={status}
-                      isStreaming={isGroupStreaming}
+                      isStreaming={false}
                     />
                   )
                 }
                 if (part.type === "task-group") {
-                  const isLast = idx === grouped.length - 1
-                  const isGroupStreaming = isStreaming && isLastMessage && isLast
                   return (
                     <AgentTaskToolsGroup
                       key={idx}
                       parts={part.parts}
                       chatStatus={status}
-                      isStreaming={isGroupStreaming}
+                      isStreaming={false}
                       subChatId={subChatId}
                     />
                   )
                 }
-                return renderPart(part, idx, false)
-              })
+                return renderPart(part, messageParts.indexOf(part), false)
+              }
+              return groupActivityParts(grouped).map((group, index) =>
+                group.kind === "content" ? (
+                  renderStep(group.part, index)
+                ) : (
+                  <AgentActivityGroup key={`activity-${index}`} label={summarizeToolActivity(group.parts)}>
+                    {group.parts.map((part: any, partIndex: number) => renderStep(part, partIndex))}
+                  </AgentActivityGroup>
+                ),
+              )
             })()}
-          </CollapsibleSteps>
+          </AgentActivitySteps>
+        )}
+
+        {!shouldCollapse && webSearchParts.length > 0 && (
+          <AgentWebSearchCollapsible parts={webSearchParts} sources={webSearchSources} chatStatus={status} turnInProgress={isStreaming && isLastMessage} />
         )}
 
         {(() => {
@@ -919,37 +896,55 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
 
       </div>
 
-      {hasTextContent && (!isStreaming || !isLastMessage) && (
-        <div className="flex justify-between items-center h-6 px-2 mt-1">
-          <div className="flex items-center gap-0.5">
-            <CopyButton
-              text={getMessageTextContent(message)}
-              isMobile={isMobile}
-            />
-            <PlayButton
-              text={getMessageTextContent(message)}
-              isMobile={isMobile}
-            />
+      {hasTextContent && (
+        <div className="mt-1 flex min-h-7 items-center justify-between gap-2 px-2">
+          <div className="flex min-w-0 items-center gap-1">
+            {messageTime && (
+              <time dateTime={messageTime.toISOString()} className="shrink-0 text-xs text-muted-foreground">
+                {messageTime.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+              </time>
+            )}
+            {(!isStreaming || !isLastMessage) && (
+              <div
+                className={cn(
+                  "flex items-center gap-0.5 transition-opacity duration-150 ease-out motion-reduce:duration-0",
+                  isMobile
+                    ? "opacity-100"
+                    : "pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100",
+                )}
+              >
+              <CopyButton
+                text={getMessageTextContent(message)}
+                isMobile={isMobile}
+              />
+              <PlayButton
+                text={getMessageTextContent(message)}
+                isMobile={isMobile}
+              />
+              {onFork && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Fork options"
+                      title="Fork options"
+                      className="rounded-md p-1.5 transition-colors duration-150 ease-out hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <GitFork className="h-3.5 w-3.5 text-muted-foreground" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={() => onFork(message.id)}>
+                      Fork from here
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-0.5">
             <AgentMessageUsage metadata={msgMetadata} isStreaming={isStreaming} isMobile={isMobile} />
-            {onFork && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    tabIndex={-1}
-                    className="p-1 rounded-md transition-[background-color,transform] duration-150 ease-out hover:bg-accent active:scale-[0.97]"
-                  >
-                    <MoreHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[160px]">
-                  <DropdownMenuItem onClick={() => onFork(message.id)}>
-                    Fork from here
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
           </div>
         </div>
       )}
