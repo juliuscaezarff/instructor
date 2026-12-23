@@ -6,6 +6,26 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes text-shimmer-sweep {
+  from { background-position: 100% center; }
+  to { background-position: 0% center; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shimmer-text {
+    background-image: linear-gradient(110deg,
+      hsl(var(--muted-foreground)) var(--text-shimmer-start),
+      hsl(var(--foreground)) 50%,
+      hsl(var(--muted-foreground)) var(--text-shimmer-end));
+    background-size: 250% 100%;
+    background-position: 100% center;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: text-shimmer-sweep var(--text-shimmer-duration) linear var(--text-shimmer-delay) infinite;
+  }
+}
+
 @layer base {
   :root {
     --background: 0 0% 100%;
