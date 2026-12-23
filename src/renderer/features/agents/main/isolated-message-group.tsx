@@ -13,6 +13,7 @@ import {
 import { MemoizedAssistantMessages } from "./messages-list"
 import { extractTextMentions, TextMentionBlocks, TextMentionBlock } from "../mentions/render-file-mentions"
 import { AgentImageItem } from "../ui/agent-image-item"
+import { UserMessageActions } from "../ui/user-message-actions"
 import { IconTextUndo } from "../../../components/ui/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../../components/ui/tooltip"
 import { cn } from "../../../lib/utils"
@@ -43,7 +44,6 @@ interface IsolatedMessageGroupProps {
   chatId: string
   isMobile: boolean
   sandboxSetupStatus: "cloning" | "ready" | "error"
-  stickyTopClass: string
   sandboxSetupError?: string
   onRetrySetup?: () => void
   onRollback?: (msg: any) => void
@@ -75,7 +75,6 @@ function areGroupPropsEqual(
     prev.chatId === next.chatId &&
     prev.isMobile === next.isMobile &&
     prev.sandboxSetupStatus === next.sandboxSetupStatus &&
-    prev.stickyTopClass === next.stickyTopClass &&
     prev.sandboxSetupError === next.sandboxSetupError &&
     prev.onRetrySetup === next.onRetrySetup &&
     prev.onRollback === next.onRollback &&
@@ -93,7 +92,6 @@ export const IsolatedMessageGroup = memo(function IsolatedMessageGroup({
   chatId,
   isMobile,
   sandboxSetupStatus,
-  stickyTopClass,
   sandboxSetupError,
   onRetrySetup,
   onRollback,
@@ -153,7 +151,7 @@ export const IsolatedMessageGroup = memo(function IsolatedMessageGroup({
     <MessageGroupWrapper isLastGroup={isLastGroup}>
       {/* All attachments in one row - NOT sticky (only when there's also text) */}
       {((!isImageOnlyMessage && imageParts.length > 0) || textMentions.length > 0) && (
-        <div className="mb-2 pointer-events-auto flex flex-wrap items-end gap-1.5">
+        <div className="mb-2 pointer-events-auto flex flex-wrap items-end justify-end gap-1.5">
           {imageParts.length > 0 && !isImageOnlyMessage && (() => {
             const resolveImgUrl = (img: any) =>
               img.data?.base64Data && img.data?.mediaType
@@ -183,17 +181,17 @@ export const IsolatedMessageGroup = memo(function IsolatedMessageGroup({
         </div>
       )}
 
-      {/* User message text - sticky (or attachment-only summary bubble) */}
+      {/* User message text (or attachment-only summary bubble) */}
       <div
         data-user-message-id={userMsgId}
-        className={`group/user-message [&>div]:!mb-4 pointer-events-auto sticky z-10 ${stickyTopClass}`}
+        className="group/user-message [&>div]:!mb-4 pointer-events-auto"
       >
         {/* Show "Using X" summary when no text but have attachments */}
         <div className="relative">
           {isAttachmentOnlyMessage && !isImageOnlyMessage ? (
-            <div className="flex justify-start drop-shadow-[0_10px_20px_hsl(var(--background))]" data-user-bubble>
-              <div className="space-y-2 w-full">
-                <div className="bg-input-background border px-3 py-2 rounded-xl text-sm text-muted-foreground italic">
+            <div className="flex justify-end" data-user-bubble>
+              <div className="w-fit max-w-[85%] min-w-0 space-y-2 max-sm:max-w-[90%]">
+                <div className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground italic">
                 {(() => {
                   const parts: string[] = []
                   if (imageParts.length > 0) {
@@ -225,9 +223,9 @@ export const IsolatedMessageGroup = memo(function IsolatedMessageGroup({
             />
           )}
 
-          {/* Rollback button - overlay bottom-right of user bubble */}
+          {/* Rollback button above the user bubble */}
           {canRollback && (
-            <div className="absolute bottom-1 right-1 z-20 flex items-center gap-0.5">
+            <div className="absolute bottom-full right-0 z-20 flex items-center gap-0.5">
               {canRollback && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -250,6 +248,7 @@ export const IsolatedMessageGroup = memo(function IsolatedMessageGroup({
               )}
             </div>
           )}
+          <UserMessageActions text={textContent} createdAt={userMsg?.metadata?.createdAt ?? userMsg?.createdAt} isMobile={isMobile} />
         </div>
 
         {/* Cloning indicator */}
