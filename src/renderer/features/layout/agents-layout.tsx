@@ -3,6 +3,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { toast } from "sonner";
 import { isDesktopApp } from "../../lib/utils/platform";
 import { useIsMobile } from "../../lib/hooks/use-mobile";
+import { cn } from "../../lib/utils";
 
 import {
   agentsSidebarOpenAtom,
@@ -336,10 +337,10 @@ export function AgentsLayout() {
         autoStartAuth={claudeLoginModalConfig.autoStartAuth}
       />
       <CodexLoginModal />
-      <div className="flex flex-col w-full h-full relative overflow-hidden bg-background select-none">
+      <div className={cn("flex flex-col w-full h-full relative overflow-hidden select-none", isMobile ? "bg-background" : "bg-tl-background")}>
         {/* Windows Title Bar (only shown on Windows with frameless window) */}
         <WindowsTitleBar />
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 min-h-0 overflow-hidden">
           {/* Left Sidebar - switches between chat list and settings nav */}
           <ResizableSidebar
             isOpen={!isMobile && sidebarOpen}
@@ -355,8 +356,7 @@ export function AgentsLayout() {
             initialWidth={0}
             exitWidth={0}
             showResizeTooltip={!isSettingsView}
-            className="overflow-hidden bg-background border-r"
-            style={{ borderRightWidth: "0.5px" }}
+            className="overflow-hidden bg-tl-background"
           >
             {isSettingsView ? (
               <SettingsSidebar />
@@ -370,7 +370,13 @@ export function AgentsLayout() {
           </ResizableSidebar>
 
           {/* Main Content */}
-          <div className="flex-1 overflow-hidden flex flex-col min-w-0">
+          <div
+            className={cn(
+              "flex flex-1 min-h-0 min-w-0 flex-col overflow-hidden bg-background",
+              !isMobile && "my-2 mr-2 rounded-xl border border-border/60 shadow-sm",
+              !isMobile && !sidebarOpen && "ml-2",
+            )}
+          >
             <AgentsContent />
           </div>
         </div>

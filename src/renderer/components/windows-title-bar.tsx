@@ -70,7 +70,7 @@ export function WindowsTitleBar() {
 
   return (
     <div
-      className="h-8 flex-shrink-0 relative flex items-center bg-background border-b border-border/50"
+      className="h-8 flex-shrink-0 relative flex items-center bg-tl-background"
       style={{
         // @ts-expect-error - WebKit-specific property for Electron window dragging
         WebkitAppRegion: "drag",
