@@ -70,10 +70,12 @@ export const AgentExploringGroup = memo(function AgentExploringGroup({
 
   return (
     <div>
-      {/* Header - clickable to toggle */}
-      <div
+      {/* Header - compact disclosure control */}
+      <button
+        type="button"
+        aria-expanded={isExpanded}
         onClick={() => setIsExpanded(!isExpanded)}
-        className="group flex items-start gap-1.5 py-0.5 px-2 cursor-pointer"
+        className="group inline-flex min-h-6 max-w-full items-start gap-1.5 rounded-md py-0.5 px-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <div className="flex-1 min-w-0 flex items-center gap-1">
           <div className="text-xs flex items-center gap-1.5 min-w-0">
@@ -93,7 +95,7 @@ export const AgentExploringGroup = memo(function AgentExploringGroup({
             />
           </div>
         </div>
-      </div>
+      </button>
 
       {/* Tools list - only show when expanded */}
       {isExpanded && (
