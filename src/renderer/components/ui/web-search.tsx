@@ -1,7 +1,12 @@
 "use client";
 
 // Web Search by Rare UI, Copyright (c) 2026 Swami Malode.
-// License: third-party/rare-ui/LICENSE; https://rareui.com
+// https://rareui.com
+// Permission is hereby granted, free of charge, to any person obtaining a copy of
+// this software and associated documentation files (the "Software"), to deal in
+// the Software without restriction, including without limitation the rights to
+// use, copy, modify, merge, publish, and distribute the Software as part of an
+// application, website, or product, subject to the following conditions:
 
 import {
   Children,
@@ -933,4 +938,3 @@ function Caret({ reduced }: { reduced: boolean }) {
 
 export { WebSearch, WebSearchAnswer, WebSearchCitation };
 export default WebSearch;
-
