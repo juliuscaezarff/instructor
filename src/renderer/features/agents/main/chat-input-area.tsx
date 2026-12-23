@@ -1,7 +1,7 @@
 "use client"
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { ChevronDown, RefreshCw } from "lucide-react"
+import { ChevronDown, Plus, RefreshCw } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
@@ -14,7 +14,6 @@ import {
 } from "../../../components/ui/dropdown-menu"
 import {
   AgentIcon,
-  AttachIcon,
   CheckIcon,
   IconSpinner,
   OriginalMCPIcon,
@@ -1201,7 +1200,7 @@ export const ChatInputArea = memo(function ChatInputArea({
           >
             <PromptInput
               className={cn(
-                "border bg-input-background relative z-10 p-2 rounded-xl transition-[border-color,box-shadow] duration-150",
+                "relative z-10 gap-2 rounded-[16px] border bg-input-background p-3 transition-[border-color,box-shadow] duration-150",
                 isDragOver && "ring-2 ring-primary/50 border-primary/50",
                 isFocused && !isDragOver && "ring-2 ring-primary/50",
               )}
@@ -1306,7 +1305,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                   onShiftTab={toggleMode}
                   placeholder={isStreaming ? "Add to the queue" : "Plan, @ for context, / for commands"}
                   className={cn(
-                    "bg-transparent max-h-[200px] overflow-y-auto p-1",
+                    "min-h-[44px] bg-transparent max-h-[200px] overflow-y-auto p-1",
                     isMobile && "min-h-[56px]",
                   )}
                   onPaste={handlePaste}
@@ -1332,7 +1331,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                     }}
                   >
                     <DropdownMenuTrigger asChild>
-                      <button className="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70">
+                      <button className="flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-sm text-muted-foreground hover:text-foreground transition-colors hover:bg-muted/50 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70">
                         {subChatMode === "plan" ? (
                           <PlanIcon className="h-3.5 w-3.5 shrink-0" />
                         ) : (
@@ -1345,7 +1344,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                     <DropdownMenuContent
                       align="start"
                       sideOffset={6}
-                      className="!min-w-[116px] !w-[116px]"
+                      className="!min-w-[160px] !w-[160px] rounded-xl p-1"
                       onCloseAutoFocus={(e) => e.preventDefault()}
                     >
                       <DropdownMenuItem
@@ -1359,7 +1358,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                           updateMode("agent")
                           setModeDropdownOpen(false)
                         }}
-                        className="justify-between gap-2"
+                        className="mx-0 min-h-[30px] justify-between gap-2 rounded-lg px-2 py-1 text-[13px]"
                         onMouseEnter={(e) => {
                           if (tooltipTimeoutRef.current) {
                             clearTimeout(tooltipTimeoutRef.current)
@@ -1396,7 +1395,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                         }}
                       >
                         <div className="flex items-center gap-2">
-                          <AgentIcon className="w-4 h-4 text-muted-foreground" />
+                          <AgentIcon className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>Agent</span>
                         </div>
                         {subChatMode !== "plan" && (
@@ -1414,7 +1413,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                           updateMode("plan")
                           setModeDropdownOpen(false)
                         }}
-                        className="justify-between gap-2"
+                        className="mx-0 min-h-[30px] justify-between gap-2 rounded-lg px-2 py-1 text-[13px]"
                         onMouseEnter={(e) => {
                           if (tooltipTimeoutRef.current) {
                             clearTimeout(tooltipTimeoutRef.current)
@@ -1451,7 +1450,7 @@ export const ChatInputArea = memo(function ChatInputArea({
                         }}
                       >
                         <div className="flex items-center gap-2">
-                          <PlanIcon className="w-4 h-4 text-muted-foreground" />
+                          <PlanIcon className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>Plan</span>
                         </div>
                         {subChatMode === "plan" && (
@@ -1583,11 +1582,12 @@ export const ChatInputArea = memo(function ChatInputArea({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 rounded-sm outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+                        className="h-7 w-7 rounded-full text-muted-foreground outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+                        aria-label="Attach files"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={images.length >= 5 && files.length >= 10}
                       >
-                        <AttachIcon className="h-4 w-4" />
+                        <Plus className="size-3.5" />
                       </Button>
                     </>
                   )}
