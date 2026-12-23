@@ -158,7 +158,7 @@ export function QueueProcessor() {
         useMessageQueueStore.getState().triggerQueueSent(subChatId)
 
         // Send message using Chat's sendMessage method
-        await chat.sendMessage({ role: "user", parts })
+        await chat.sendMessage({ role: "user", parts, metadata: { createdAt: new Date().toISOString() } })
 
       } catch (error) {
         console.error(`[QueueProcessor] Error processing queue:`, error)
