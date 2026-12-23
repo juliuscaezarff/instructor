@@ -59,7 +59,6 @@ import {
   extendedThinkingEnabledAtom,
   hiddenModelsAtom,
   normalizeCustomClaudeConfig,
-  showOfflineModeFeaturesAtom,
   selectedOllamaModelAtom,
   customHotkeysAtom,
   chatSourceModeAtom,
@@ -116,51 +115,14 @@ import {
   type DraftProject,
 } from "../lib/drafts"
 import {
-  CLAUDE_MODELS,
-  CODEX_MODELS,
   getCodexModelId,
+  getCatalogSelectionUpdate,
+  resolveAvailableModel,
   type CodexThinkingLevel,
 } from "../lib/models"
+import { useAvailableAgentModels } from "../hooks/use-available-agent-models"
 // import type { PlanType } from "@/lib/config/subscription-plans"
 type PlanType = string
-
-// Hook to get available models (including offline models if Ollama is available and debug enabled)
-function useAvailableModels() {
-  const showOfflineFeatures = useAtomValue(showOfflineModeFeaturesAtom)
-  const { data: ollamaStatus } = trpc.ollama.getStatus.useQuery(undefined, {
-    refetchInterval: showOfflineFeatures ? 30000 : false,
-    enabled: showOfflineFeatures, // Only query Ollama when offline mode is enabled
-  })
-
-  const baseModels = CLAUDE_MODELS
-
-  const isOffline = ollamaStatus ? !ollamaStatus.internet.online : false
-  const hasOllama = ollamaStatus?.ollama.available && (ollamaStatus.ollama.models?.length ?? 0) > 0
-  const ollamaModels = ollamaStatus?.ollama.models || []
-  const recommendedModel = ollamaStatus?.ollama.recommendedModel
-
-  // Only show offline models if:
-  // 1. Debug flag is enabled (showOfflineFeatures)
-  // 2. Ollama is available with models
-  // 3. User is actually offline
-  if (showOfflineFeatures && hasOllama && isOffline) {
-    return {
-      models: baseModels,
-      ollamaModels,
-      recommendedModel,
-      isOffline,
-      hasOllama: true,
-    }
-  }
-
-  return {
-    models: baseModels,
-    ollamaModels: [] as string[],
-    recommendedModel: undefined as string | undefined,
-    isOffline,
-    hasOllama: false,
-  }
-}
 
 // Agent providers
 const agents = [
@@ -403,7 +365,7 @@ export function NewChatForm({
   ])
 
   // Get available models (with offline support)
-  const availableModels = useAvailableModels()
+  const availableModels = useAvailableAgentModels()
   const [selectedOllamaModel, setSelectedOllamaModel] = useAtom(selectedOllamaModelAtom)
   const [lastSelectedCodexModelId, setLastSelectedCodexModelId] = useAtom(
     lastSelectedCodexModelIdAtom,
@@ -417,30 +379,44 @@ export function NewChatForm({
 
   const [selectedModel, setSelectedModel] = useState(
     () =>
-      availableModels.models.find((m) => m.id === lastSelectedModelId) || availableModels.models[0],
+      resolveAvailableModel(availableModels.models, lastSelectedModelId),
   )
 
   // Sync selectedModel when atom value changes (e.g., after localStorage hydration)
   useEffect(() => {
-    const model = availableModels.models.find((m) => m.id === lastSelectedModelId)
-    if (model && model.id !== selectedModel.id) {
+    const model = resolveAvailableModel(availableModels.models, lastSelectedModelId)
+    if (model && model.id !== selectedModel?.id) {
       setSelectedModel(model)
     }
-  }, [lastSelectedModelId])
+    const update = getCatalogSelectionUpdate(
+      availableModels.models.map((item) => item.id),
+      lastSelectedModelId,
+      model?.id,
+      availableModels.sources.claude,
+      availableModels.isLoading,
+    )
+    if (update) setLastSelectedModelId(update)
+  }, [
+    availableModels.isLoading,
+    availableModels.models,
+    availableModels.sources.claude,
+    lastSelectedModelId,
+    selectedModel?.id,
+    setLastSelectedModelId,
+  ])
 
   const hiddenModels = useAtomValue(hiddenModelsAtom)
   const codexUiModels = useMemo(
     () => {
-      return CODEX_MODELS.filter((model) => !hiddenModels.includes(model.id))
+      return availableModels.codexModels.filter((model) => !hiddenModels.includes(model.id))
     },
-    [hiddenModels],
+    [availableModels.codexModels, hiddenModels],
   )
   const selectedCodexModel = useMemo(
     () =>
-      codexUiModels.find((model) => model.id === lastSelectedCodexModelId) ||
-      codexUiModels[0] ||
-      CODEX_MODELS[0]!,
-    [codexUiModels, lastSelectedCodexModelId],
+      resolveAvailableModel(codexUiModels, lastSelectedCodexModelId) ||
+      availableModels.codexModels[0]!,
+    [availableModels.codexModels, codexUiModels, lastSelectedCodexModelId],
   )
 
   const selectedCodexThinking = useMemo<CodexThinkingLevel>(() => {
@@ -460,16 +436,35 @@ export function NewChatForm({
   }, [selectedCodexModel, lastSelectedCodexThinking])
 
   useEffect(() => {
-    if (
-      selectedCodexModel.thinkings.includes(
-        lastSelectedCodexThinking as CodexThinkingLevel,
-      )
-    ) {
-      return
-    }
-
-    setLastSelectedCodexThinking(selectedCodexThinking)
+    const update = getCatalogSelectionUpdate(
+      codexUiModels.map((model) => model.id),
+      lastSelectedCodexModelId,
+      selectedCodexModel.id,
+      availableModels.sources.codex,
+      availableModels.isLoading,
+    )
+    if (update) setLastSelectedCodexModelId(update)
   }, [
+    availableModels.isLoading,
+    availableModels.sources.codex,
+    codexUiModels,
+    lastSelectedCodexModelId,
+    selectedCodexModel.id,
+    setLastSelectedCodexModelId,
+  ])
+
+  useEffect(() => {
+    const update = getCatalogSelectionUpdate(
+      selectedCodexModel.thinkings,
+      lastSelectedCodexThinking,
+      selectedCodexThinking,
+      availableModels.sources.codex,
+      availableModels.isLoading,
+    )
+    if (update) setLastSelectedCodexThinking(update)
+  }, [
+    availableModels.isLoading,
+    availableModels.sources.codex,
     selectedCodexModel,
     lastSelectedCodexThinking,
     selectedCodexThinking,
