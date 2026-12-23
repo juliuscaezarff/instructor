@@ -113,7 +113,7 @@ export function AgentSendButton({
           <div className="w-2.5 h-2.5 bg-current rounded-[2px] flex-shrink-0 mx-auto" />
         )
       }
-      return <MicrophoneIcon className="size-4" />
+      return <MicrophoneIcon className="size-3.5" />
     }
     if (isStreaming && !hasContent) {
       return (
@@ -123,7 +123,7 @@ export function AgentSendButton({
     if (isSubmitting) {
       return <IconSpinner className="size-4" />
     }
-    return <ArrowUp className="size-4" />
+    return <ArrowUp className="size-3" />
   }
 
   // Determine tooltip content
@@ -261,7 +261,7 @@ export function AgentSendButton({
       <TooltipTrigger asChild>
         <Button
           size={size}
-          className={`h-7 w-7 rounded-full transition-[background-color,transform,opacity] duration-150 ease-out active:scale-[0.97] flex items-center justify-center ${glowClass || ""} ${modeClass} ${className}`}
+          className={`h-6 w-6 rounded-full p-0 transition-[background-color,transform,opacity] duration-150 ease-out active:scale-[0.97] flex items-center justify-center ${glowClass || ""} ${modeClass} ${className}`}
           disabled={isDisabled || isTranscribing}
           type="button"
           onClick={handleButtonClick}
