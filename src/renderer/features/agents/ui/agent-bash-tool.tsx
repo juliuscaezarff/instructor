@@ -112,7 +112,6 @@ export const AgentBashTool = memo(function AgentBashTool({
             <span className="font-medium whitespace-nowrap flex-shrink-0">
               <TextShimmer
                 as="span"
-                duration={1.2}
                 className="inline-flex items-center text-xs leading-none h-4 m-0"
               >
                 Generating command

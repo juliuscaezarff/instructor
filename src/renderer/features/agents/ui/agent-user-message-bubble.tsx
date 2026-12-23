@@ -186,11 +186,11 @@ export const AgentUserMessageBubble = memo(function AgentUserMessageBubble({
 
   return (
     <>
-      <div className="flex justify-start drop-shadow-[0_10px_20px_hsl(var(--background))]" data-user-bubble>
-        <div className="space-y-2 w-full">
+      <div className="flex justify-end" data-user-bubble>
+        <div className="w-fit max-w-[85%] min-w-0 space-y-2 max-sm:max-w-[90%]">
           {/* Show attached images from stored message */}
           {imageParts.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
               {(() => {
                 // Build allImages array for gallery navigation
                 const resolveImgUrl = (img: any) =>
@@ -228,7 +228,7 @@ export const AgentUserMessageBubble = memo(function AgentUserMessageBubble({
               ref={contentRef}
               onClick={() => showGradient && !hasCurrentSearchHighlight && setIsExpanded(true)}
               className={cn(
-                "relative bg-input-background border px-3 py-2 rounded-xl whitespace-pre-wrap text-sm transition-all duration-200 max-h-[100px]",
+                "relative max-h-[100px] rounded-xl bg-muted px-3 py-2 text-sm whitespace-pre-wrap break-words transition-all duration-200",
                 // When searching in this message, allow scroll; otherwise hide overflow
                 hasCurrentSearchHighlight ? "overflow-y-auto" : "overflow-hidden",
                 // Cursor and hover only when can expand (not during search)
@@ -241,12 +241,12 @@ export const AgentUserMessageBubble = memo(function AgentUserMessageBubble({
               <RenderFileMentions text={cleanedText} />
               {/* Show gradient only when collapsed and not searching in this message */}
               {showGradient && !hasCurrentSearchHighlight && (
-                <div className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none bg-gradient-to-t from-[hsl(var(--input-background))] to-transparent rounded-b-xl" />
+                <div className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none bg-gradient-to-t from-[hsl(var(--muted))] to-transparent rounded-b-xl" />
               )}
             </div>
           ) : (imageParts.length > 0 || textMentions.length > 0) && !skipTextMentionBlocks ? (
             // Show "Using X" summary when no text but have attachments rendered inline
-            <div className="bg-input-background border px-3 py-2 rounded-xl text-sm text-muted-foreground italic">
+            <div className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground italic">
               {(() => {
                 const parts: string[] = []
 

@@ -81,7 +81,7 @@ export const AgentAskUserQuestionTool = memo(function AgentAskUserQuestionTool({
   if (state === "call" && (questionCount === 0 || (isStreaming && !isDialogShown))) {
     return (
       <div className="flex items-center gap-2 py-1 px-2 text-xs text-muted-foreground">
-        <TextShimmer className="text-xs" duration={1.5}>
+        <TextShimmer className="text-xs">
           Asking question...
         </TextShimmer>
       </div>

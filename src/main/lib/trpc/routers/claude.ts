@@ -1037,6 +1037,7 @@ export const claudeRouter = router({
                 id: crypto.randomUUID(),
                 role: "user",
                 parts,
+                metadata: { createdAt: new Date().toISOString() },
               }
               messagesToSave = [...existingMessages, userMessage]
 
@@ -1114,7 +1115,7 @@ export const claudeRouter = router({
             // 4. Setup accumulation state
             const parts: any[] = []
             let currentText = ""
-            let metadata: any = {}
+            let metadata: any = { createdAt: new Date().toISOString() }
 
             // Capture stderr from Claude process for debugging
             const stderrLines: string[] = []
@@ -2351,6 +2352,10 @@ ${prompt}
                         `[SD] M:EMIT_CLOSED sub=${subId} type=${chunk.type} n=${chunkCount}`,
                       )
                       break
+                    }
+
+                    if (chunk.type === "start") {
+                      safeEmit({ type: "message-metadata", messageMetadata: { createdAt: metadata.createdAt } })
                     }
 
                     // Accumulate based on chunk type

@@ -23,7 +23,6 @@ interface IsolatedMessagesSectionProps {
   chatId: string
   isMobile: boolean
   sandboxSetupStatus: "cloning" | "ready" | "error"
-  stickyTopClass: string
   sandboxSetupError?: string
   onRetrySetup?: () => void
   onRollback?: (msg: any) => void
@@ -54,7 +53,6 @@ function areSectionPropsEqual(
     prev.chatId === next.chatId &&
     prev.isMobile === next.isMobile &&
     prev.sandboxSetupStatus === next.sandboxSetupStatus &&
-    prev.stickyTopClass === next.stickyTopClass &&
     prev.sandboxSetupError === next.sandboxSetupError &&
     prev.onRetrySetup === next.onRetrySetup &&
     prev.onRollback === next.onRollback &&
@@ -71,7 +69,6 @@ export const IsolatedMessagesSection = memo(function IsolatedMessagesSection({
   chatId,
   isMobile,
   sandboxSetupStatus,
-  stickyTopClass,
   sandboxSetupError,
   onRetrySetup,
   onRollback,
@@ -112,7 +109,6 @@ export const IsolatedMessagesSection = memo(function IsolatedMessagesSection({
           chatId={chatId}
           isMobile={isMobile}
           sandboxSetupStatus={sandboxSetupStatus}
-          stickyTopClass={stickyTopClass}
           sandboxSetupError={sandboxSetupError}
           onRetrySetup={onRetrySetup}
           onRollback={onRollback}

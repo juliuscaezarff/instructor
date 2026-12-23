@@ -225,7 +225,7 @@ export const lastSelectedModelIdAtom = atomWithStorage<string>(
 
 export const lastSelectedCodexModelIdAtom = atomWithStorage<string>(
   "agents:lastSelectedCodexModelId",
-  "gpt-5.6-sol",
+  "gpt-6.2-sol",
   undefined,
   { getOnInit: true },
 )

@@ -166,7 +166,6 @@ export const AgentPlanTool = memo(function AgentPlanTool({
             {isPending ? (
               <TextShimmer
                 as="span"
-                duration={1.2}
                 className="text-xs font-medium"
               >
                 {getHeaderTitle()}

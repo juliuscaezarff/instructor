@@ -17,6 +17,7 @@ import {
   pendingAuthRetryMessageAtom,
 } from "../atoms"
 import { getCodexModelId, type CodexThinkingLevel } from "./models"
+import { describeCodexError } from "./codex-error"
 import { useAgentSubChatStore } from "../stores/sub-chat-store"
 import type { AgentMessageMetadata } from "../ui/agent-message-usage"
 
@@ -39,7 +40,7 @@ type ImageAttachment = {
 
 // When a sub-chat hits auth-error, force one fresh Codex ACP session on next send.
 const forceFreshSessionSubChats = new Set<string>()
-const DEFAULT_CODEX_MODEL = "gpt-5.6-sol"
+const DEFAULT_CODEX_MODEL = "gpt-6.2-sol"
 function getStoredCodexCredentials(): {
   hasApiKey: boolean
   hasSubscription: boolean
@@ -85,7 +86,7 @@ function getSelectedCodexModel(): string {
   const availableModels = appStore.get(availableCodexModelsAtom)
   const selectedModel =
     availableModels.find((model) => model.id === selectedModelId) ||
-    availableModels.find((model) => model.id === "gpt-5.6-sol") ||
+    availableModels.find((model) => model.id === DEFAULT_CODEX_MODEL) ||
     availableModels[0]
 
   if (!selectedModel) {
@@ -232,7 +233,7 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
 
               if (chunk.type === "error") {
                 toast.error("Codex error", {
-                  description: chunk.errorText || "An unexpected Codex error occurred.",
+                  description: describeCodexError(chunk.errorText || "An unexpected Codex error occurred.", selectedModel),
                 })
               }
 

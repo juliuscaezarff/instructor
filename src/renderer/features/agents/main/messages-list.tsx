@@ -11,6 +11,7 @@ import {
   messageAtomFamily,
 } from "../stores/message-store"
 import { MessageJsonDisplay } from "../ui/message-json-display"
+import { UserMessageActions } from "../ui/user-message-actions"
 import { AssistantMessageItem } from "./assistant-message-item"
 
 // ============================================================================
@@ -917,7 +918,6 @@ interface SimpleIsolatedGroupProps {
   subChatId: string
   isMobile: boolean
   sandboxSetupStatus: "cloning" | "ready" | "error"
-  stickyTopClass: string
   sandboxSetupError?: string
   onRetrySetup?: () => void
   // Components passed from parent - must be stable references
@@ -946,7 +946,6 @@ function areSimpleGroupPropsEqual(
     prev.subChatId === next.subChatId &&
     prev.isMobile === next.isMobile &&
     prev.sandboxSetupStatus === next.sandboxSetupStatus &&
-    prev.stickyTopClass === next.stickyTopClass &&
     prev.sandboxSetupError === next.sandboxSetupError &&
     prev.onRetrySetup === next.onRetrySetup &&
     prev.UserBubbleComponent === next.UserBubbleComponent &&
@@ -961,7 +960,6 @@ export const SimpleIsolatedGroup = memo(function SimpleIsolatedGroup({
   subChatId,
   isMobile,
   sandboxSetupStatus,
-  stickyTopClass,
   sandboxSetupError,
   onRetrySetup,
   UserBubbleComponent,
@@ -1019,21 +1017,21 @@ export const SimpleIsolatedGroup = memo(function SimpleIsolatedGroup({
 
       {/* Text mentions (quote/diff/pasted) - NOT sticky */}
       {textMentions.length > 0 && (
-        <div className="mb-2 pointer-events-auto">
+        <div className="mb-2 pointer-events-auto flex justify-end">
           <TextMentionBlocks mentions={textMentions} />
         </div>
       )}
 
-      {/* User message text - sticky */}
+      {/* User message text */}
       <div
         data-user-message-id={userMsg.id}
-        className={`[&>div]:!mb-4 pointer-events-auto sticky z-10 ${stickyTopClass}`}
+        className="group/user-message pointer-events-auto mb-4"
       >
         {/* Show "Using X" summary when no text but have attachments */}
         {!textContent.trim() && (imageParts.length > 0 || textMentions.length > 0) ? (
-          <div className="flex justify-start drop-shadow-[0_10px_20px_hsl(var(--background))]" data-user-bubble>
-            <div className="space-y-2 w-full">
-              <div className="bg-input-background border px-3 py-2 rounded-xl text-sm text-muted-foreground italic">
+          <div className="flex justify-end" data-user-bubble>
+            <div className="w-fit max-w-[85%] min-w-0 space-y-2 max-sm:max-w-[90%]">
+              <div className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground italic">
                 {(() => {
                   const parts: string[] = []
                   if (imageParts.length > 0) {
@@ -1064,6 +1062,8 @@ export const SimpleIsolatedGroup = memo(function SimpleIsolatedGroup({
             skipTextMentionBlocks
           />
         )}
+
+        <UserMessageActions text={textContent} createdAt={userMsg.metadata?.createdAt ?? userMsg.createdAt} isMobile={isMobile} />
 
         {/* Cloning indicator */}
         {shouldShowCloning && (
@@ -1135,7 +1135,6 @@ interface SimpleIsolatedListProps {
   subChatId: string
   isMobile: boolean
   sandboxSetupStatus: "cloning" | "ready" | "error"
-  stickyTopClass: string
   sandboxSetupError?: string
   onRetrySetup?: () => void
   UserBubbleComponent: SimpleIsolatedGroupProps["UserBubbleComponent"]
@@ -1152,7 +1151,6 @@ function areSimpleListPropsEqual(
     prev.subChatId === next.subChatId &&
     prev.isMobile === next.isMobile &&
     prev.sandboxSetupStatus === next.sandboxSetupStatus &&
-    prev.stickyTopClass === next.stickyTopClass &&
     prev.sandboxSetupError === next.sandboxSetupError &&
     prev.onRetrySetup === next.onRetrySetup &&
     prev.UserBubbleComponent === next.UserBubbleComponent &&
@@ -1166,7 +1164,6 @@ export const SimpleIsolatedMessagesList = memo(function SimpleIsolatedMessagesLi
   subChatId,
   isMobile,
   sandboxSetupStatus,
-  stickyTopClass,
   sandboxSetupError,
   onRetrySetup,
   UserBubbleComponent,
@@ -1186,7 +1183,6 @@ export const SimpleIsolatedMessagesList = memo(function SimpleIsolatedMessagesLi
           subChatId={subChatId}
           isMobile={isMobile}
           sandboxSetupStatus={sandboxSetupStatus}
-          stickyTopClass={stickyTopClass}
           sandboxSetupError={sandboxSetupError}
           onRetrySetup={onRetrySetup}
           UserBubbleComponent={UserBubbleComponent}

@@ -4,6 +4,8 @@
 
 # Instructor
 
+The Web Search component is provided by [Rare UI](https://rareui.com).
+
 The Agentic Development Environment (ADE). Run AI coding agents with a visual UI, git isolation, and full control over your workflow — locally or in the cloud.
 
 ## Highlights

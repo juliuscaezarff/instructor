@@ -45,8 +45,10 @@ export const CopyButton = memo(function CopyButton({
   return (
     <button
       onClick={handleCopy}
-      tabIndex={-1}
-      className="p-1.5 rounded-md transition-[background-color,transform] duration-150 ease-out hover:bg-accent active:scale-[0.97]"
+      type="button"
+      aria-label={copied ? "Copied message" : "Copy message"}
+      title={copied ? "Copied" : "Copy message"}
+      className="p-1.5 rounded-md transition-[background-color,transform] duration-150 ease-out hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.97]"
     >
       <div className="relative w-3.5 h-3.5">
         <CopyIcon
@@ -351,9 +353,11 @@ export const PlayButton = memo(function PlayButton({
     <div className="relative flex items-center">
       <button
         onClick={handlePlay}
-        tabIndex={-1}
+        type="button"
+        aria-label={state === "playing" ? "Stop reading message" : state === "loading" ? "Loading audio" : "Read message aloud"}
+        title={state === "playing" ? "Stop reading" : "Read aloud"}
         className={cn(
-          "p-1.5 rounded-md transition-[background-color,transform] duration-150 ease-out hover:bg-accent active:scale-[0.97]",
+          "p-1.5 rounded-md transition-[background-color,transform] duration-150 ease-out hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.97]",
           state === "loading" && "cursor-wait",
         )}
       >
@@ -372,9 +376,10 @@ export const PlayButton = memo(function PlayButton({
       {state === "playing" && (
         <button
           onClick={handleSpeedChange}
-          tabIndex={-1}
+          type="button"
+          aria-label={`Playback speed: ${playbackRate}x`}
           className={cn(
-            "p-1.5 rounded-md transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-accent active:scale-[0.97]",
+            "p-1.5 rounded-md transition-[background-color,opacity,transform] duration-150 ease-out hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:opacity-100 active:scale-[0.97]",
             isMobile
               ? "opacity-100"
               : "opacity-0 group-hover/message:opacity-100",

@@ -9,6 +9,7 @@ import {
 import { cn } from "../../../lib/utils"
 
 export interface AgentMessageMetadata {
+  createdAt?: string
   sessionId?: string
   totalCostUsd?: number
   inputTokens?: number

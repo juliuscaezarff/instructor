@@ -7,6 +7,7 @@ import { Copy, Check } from "lucide-react"
 import { useCodeTheme } from "../lib/hooks/use-code-theme"
 import { highlightCode } from "../lib/themes/shiki-theme-loader"
 import { MermaidBlock } from "./mermaid-block"
+import { WebSearchCitation, type WebSource } from "./ui/web-search"
 
 // Function to strip emojis from text (only common emojis, preserving markdown symbols)
 export function stripEmojis(text: string): string {
@@ -547,11 +548,13 @@ const MemoizedMarkdownBlock = memo(
     size,
     className,
     codeTheme,
+    citationSources,
   }: {
     content: string
     size: MarkdownSize
     className?: string
     codeTheme: string
+    citationSources?: WebSource[]
   }) {
     // Don't render empty blocks
     if (!content.trim()) return null
@@ -611,8 +614,14 @@ const MemoizedMarkdownBlock = memo(
             {children}
           </li>
         ),
-        a: ({ href, children, ...props }: any) => (
-          <a
+        a: ({ href, children, ...props }: any) => {
+          let source: WebSource | undefined
+          try {
+            const url = new URL(href).href
+            source = citationSources?.find((item) => item.url === url)
+          } catch { /* Keep ordinary or incomplete links unchanged. */ }
+          if (source) return <WebSearchCitation source={source} />
+          return <a
             href={href}
             onClick={(e) => {
               e.preventDefault()
@@ -625,7 +634,7 @@ const MemoizedMarkdownBlock = memo(
           >
             {children}
           </a>
-        ),
+        },
         strong: ({ children, ...props }: any) => (
           <strong className="font-medium text-foreground" {...props}>
             {children}
@@ -677,7 +686,7 @@ const MemoizedMarkdownBlock = memo(
         pre: ({ children }: any) => <>{children}</>,
         code: createCodeComponent(codeTheme, size, styles),
       }),
-      [styles, codeTheme, size],
+      [styles, codeTheme, size, citationSources],
     )
 
     return (
@@ -697,7 +706,8 @@ const MemoizedMarkdownBlock = memo(
       prevProps.content === nextProps.content &&
       prevProps.size === nextProps.size &&
       prevProps.className === nextProps.className &&
-      prevProps.codeTheme === nextProps.codeTheme
+      prevProps.codeTheme === nextProps.codeTheme &&
+      prevProps.citationSources === nextProps.citationSources
     )
   },
 )
@@ -711,11 +721,13 @@ export const MemoizedMarkdown = memo(
     id,
     size = "sm",
     className,
+    citationSources,
   }: {
     content: string
     id: string
     size?: MarkdownSize
     className?: string
+    citationSources?: WebSource[]
   }) {
     const codeTheme = useCodeTheme()
 
@@ -738,7 +750,7 @@ export const MemoizedMarkdown = memo(
           "prose-hr:my-0",
           "prose-table:my-0",
           "[&_li>p]:inline [&_li>p]:mb-0",
-          "overflow-hidden break-words",
+          citationSources?.length ? "min-w-0 break-words" : "overflow-hidden break-words",
           "[&_p:has(+hr)]:mb-6 [&_ul:has(+hr)]:mb-6 [&_ol:has(+hr)]:mb-6 [&_div:has(+hr)]:mb-6 [&_table:has(+hr)]:mb-6 [&_h1:has(+hr)]:mb-6 [&_h2:has(+hr)]:mb-6 [&_h3:has(+hr)]:mb-6 [&_blockquote:has(+hr)]:mb-6",
           "[&_hr+p]:mt-4 [&_hr+ul]:mt-4 [&_hr+ol]:mt-4",
           "[&_div+p]:mt-2 [&_div+ul]:mt-2 [&_div+ol]:mt-2",
@@ -753,6 +765,7 @@ export const MemoizedMarkdown = memo(
             size={size}
             className={className}
             codeTheme={codeTheme}
+            citationSources={citationSources}
           />
         ))}
       </div>
