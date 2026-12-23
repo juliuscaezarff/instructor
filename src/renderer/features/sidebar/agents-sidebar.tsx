@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { getProjectChatPage, PROJECT_CHAT_PAGE_SIZE } from "./project-chat-pagination";
 import {
   useState,
   useRef,
@@ -49,7 +50,6 @@ import { usePrefetchLocalChat } from "../../lib/hooks/use-prefetch-local-chat";
 import { ArchivePopover } from "../agents/ui/archive-popover";
 import {
   ChevronDown,
-  MoreHorizontal,
   Columns3,
   ArrowUpRight,
   SquarePen,
@@ -407,12 +407,12 @@ const ChatAgentIcon = React.memo(function ChatAgentIcon({
 
   return (
     <span
-      className="inline-flex h-3 w-3 flex-shrink-0 items-center justify-center text-muted-foreground"
+      className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center text-muted-foreground"
       role="img"
       aria-label={label}
       title={label}
     >
-      <Icon className="h-3 w-3" />
+      <Icon className="h-4 w-4" />
     </span>
   );
 });
@@ -481,17 +481,16 @@ const DraftItem = React.memo(function DraftItem({
     <div
       onClick={() => onSelect(draftId)}
       className={cn(
-        "w-full text-left py-1.5 cursor-pointer group relative",
+        "sidebar-row w-full text-left py-1.5 cursor-pointer group relative",
         "transition-colors duration-75",
         "outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70",
-        isMultiSelectMode ? "px-3" : "pl-2 pr-2",
         !isMultiSelectMode && "rounded-md",
         isSelected
           ? "bg-foreground/5 text-foreground"
           : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
       )}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2">
         {showIcon && (
           <div className="pt-0.5">
             <div className="relative flex-shrink-0 w-4 h-4">
@@ -503,9 +502,10 @@ const DraftItem = React.memo(function DraftItem({
             </div>
           </div>
         )}
+        {!showIcon && <div className="w-4 shrink-0" aria-hidden="true" />}
         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
           <div className="flex items-center gap-1">
-            <span className="truncate block text-[13px] leading-snug flex-1">
+            <span className="truncate block text-sm font-medium leading-snug flex-1">
               {draftText.slice(0, 50)}
               {draftText.length > 50 ? "..." : ""}
             </span>
@@ -517,7 +517,7 @@ const DraftItem = React.memo(function DraftItem({
                   onDelete(draftId);
                 }}
                 tabIndex={-1}
-                className="flex-shrink-0 text-muted-foreground hover:text-foreground active:text-foreground transition-[opacity,transform,color] duration-150 ease-out opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto active:scale-[0.97]"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground transition-colors opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
                 aria-label="Delete draft"
               >
                 <TrashIcon className="h-3.5 w-3.5" />
@@ -695,12 +695,9 @@ const AgentChatItem = React.memo(function AgentChatItem({
           }}
           onMouseLeave={onMouseLeave}
           className={cn(
-            "w-full text-left cursor-pointer group relative",
-            isPinned ? "min-h-7 py-1.5" : "py-1.5",
+            "sidebar-row sidebar-chat-row w-full text-left cursor-pointer group relative",
             "transition-colors duration-75",
             "outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70",
-            // In multi-select: px-3 compensates for removed container px-2, keeping text aligned
-            isMultiSelectMode ? "px-3" : "pl-2 pr-2",
             !isMultiSelectMode && "rounded-md",
             isSelected
               ? "bg-[var(--sidebar-selected)] text-foreground"
@@ -717,7 +714,7 @@ const AgentChatItem = React.memo(function AgentChatItem({
           )}
         >
           {isPinned ? (
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-2">
               {isMultiSelectMode && (
                 <ChatIcon
                   isSelected={isSelected}
@@ -733,15 +730,12 @@ const AgentChatItem = React.memo(function AgentChatItem({
                   showIcon={showIcon}
                 />
               )}
-              {chatPrNumber !== null && (
-                <SidebarPrStatusIcon chatId={chatId} />
-              )}
-              <ChatAgentIcon provider={agentProvider} />
+              {!isMultiSelectMode && <ChatAgentIcon provider={agentProvider} />}
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span
                   ref={(el) => nameRefCallback(chatId, el)}
-                  className="min-w-0 truncate text-[13px] leading-snug"
-                  title={chatName || "New workspace"}
+                  className="min-w-0 truncate text-sm font-medium leading-snug"
+                  title={[chatName || "New workspace", projectName, chatBranch].filter(Boolean).join(" · ")}
                 >
                   <TypewriterText
                     text={chatName || ""}
@@ -751,15 +745,10 @@ const AgentChatItem = React.memo(function AgentChatItem({
                     showPlaceholder={true}
                   />
                 </span>
-                {projectName && (
-                  <span
-                    className="max-w-[30%] flex-shrink-0 truncate text-xs text-muted-foreground"
-                    title={projectName}
-                  >
-                    {projectName}
-                  </span>
-                )}
               </div>
+              {chatPrNumber !== null && (
+                <SidebarPrStatusIcon chatId={chatId} />
+              )}
               <div className="relative flex h-4 flex-shrink-0 items-center text-xs tabular-nums text-muted-foreground">
                 <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0">
                   {formatTime(
@@ -773,7 +762,7 @@ const AgentChatItem = React.memo(function AgentChatItem({
                       onTogglePin(chatId);
                     }}
                     type="button"
-                    className="absolute right-0 flex h-6 w-6 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color] duration-150 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto hover:text-foreground"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color] duration-150 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto hover:text-foreground"
                     aria-label="Unpin workspace"
                     title="Unpin workspace"
                   >
@@ -783,10 +772,10 @@ const AgentChatItem = React.memo(function AgentChatItem({
               </div>
             </div>
           ) : (
-          <div className="flex items-start gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             {/* Icon container - only render if showIcon or in multi-select mode */}
             {(showIcon || isMultiSelectMode) && (
-              <div className="pt-0.5">
+              <div className="shrink-0">
                 <ChatIcon
                   isSelected={isSelected}
                   isLoading={isLoading}
@@ -802,11 +791,21 @@ const AgentChatItem = React.memo(function AgentChatItem({
                 />
               </div>
             )}
-            <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-              <div className="flex items-center gap-1">
+            {!showIcon && !isMultiSelectMode && (
+              <ChatAgentIcon provider={agentProvider} />
+            )}
+            <div className="flex-1 min-w-0">
+              <div className="flex min-w-0 items-center gap-2">
                 <span
                   ref={(el) => nameRefCallback(chatId, el)}
-                  className="truncate block text-[13px] leading-snug flex-1"
+                  className="min-w-0 truncate block text-sm font-medium leading-snug flex-1 text-foreground/90"
+                  title={[
+                    chatName || "New workspace",
+                    chatBranch,
+                    stats && (stats.additions > 0 || stats.deletions > 0)
+                      ? `+${stats.additions} / -${stats.deletions}`
+                      : null,
+                  ].filter(Boolean).join(" · ")}
                 >
                   <TypewriterText
                     text={chatName || ""}
@@ -816,16 +815,31 @@ const AgentChatItem = React.memo(function AgentChatItem({
                     showPlaceholder={true}
                   />
                 </span>
+                {chatPrNumber !== null && (
+                  <SidebarPrStatusIcon chatId={chatId} />
+                )}
+                {(isMultiSelectMode || isMobileFullscreen) && (
+                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                    {formatTime(
+                      chatUpdatedAt?.toISOString() ?? new Date().toISOString(),
+                    )}
+                  </span>
+                )}
                 {/* Archive button or inline loader/status when icon is hidden */}
                 {!isMultiSelectMode && !isMobileFullscreen && (
-                  <div className="flex-shrink-0 w-3.5 h-3.5 flex items-center justify-center relative">
+                  <div className="relative flex h-5 shrink-0 items-center gap-1.5 text-[11px] tabular-nums text-muted-foreground">
+                    <span className="group-hover:opacity-0 group-focus-within:opacity-0">
+                      {formatTime(
+                        chatUpdatedAt?.toISOString() ?? new Date().toISOString(),
+                      )}
+                    </span>
                     {/* Inline loader/status when icon is hidden - always visible, hides on hover */}
                     {!showIcon &&
                       (hasPendingQuestion ||
                         isLoading ||
                         hasUnseenChanges ||
                         hasPendingPlan) && (
-                        <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
+                        <div className="relative flex h-3 w-3 items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
                           <AnimatePresence mode="wait">
                             {hasPendingQuestion ? (
                               <motion.div
@@ -883,40 +897,13 @@ const AgentChatItem = React.memo(function AgentChatItem({
                         onArchive(chatId);
                       }}
                       tabIndex={-1}
-                      className="absolute inset-0 flex items-center justify-center text-muted-foreground hover:text-foreground active:text-foreground transition-[opacity,transform,color] duration-150 ease-out opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto active:scale-[0.97]"
+                      className="absolute right-0 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground transition-opacity duration-150 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
                       aria-label="Archive workspace"
                     >
                       <ArchiveIcon className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}
-              </div>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground min-w-0">
-                {chatPrNumber !== null && (
-                  <SidebarPrStatusIcon chatId={chatId} />
-                )}
-                <ChatAgentIcon provider={agentProvider} />
-                {chatBranch && (
-                  <span className="truncate flex-1 min-w-0">{chatBranch}</span>
-                )}
-                {!chatBranch && <span className="flex-1 min-w-0" />}
-                <div className="flex items-center gap-1.5 flex-shrink-0">
-                  {stats && (stats.additions > 0 || stats.deletions > 0) && (
-                    <>
-                      <span className="text-green-600 dark:text-green-400">
-                        +{stats.additions}
-                      </span>
-                      <span className="text-red-600 dark:text-red-400">
-                        -{stats.deletions}
-                      </span>
-                    </>
-                  )}
-                  <span>
-                    {formatTime(
-                      chatUpdatedAt?.toISOString() ?? new Date().toISOString(),
-                    )}
-                  </span>
-                </div>
               </div>
             </div>
           </div>
@@ -1130,6 +1117,7 @@ function chatListSectionPropsAreEqual(
   // Check arrays by reference (they're stable from useMemo in parent)
   if (prevProps.chats !== nextProps.chats) return false;
   if (prevProps.filteredChats !== nextProps.filteredChats) return false;
+  if (prevProps.globalIndexMap !== nextProps.globalIndexMap) return false;
 
   // Check Sets by reference - Jotai atoms return same reference if unchanged
   if (prevProps.loadingChatIds !== nextProps.loadingChatIds) return false;
@@ -1200,6 +1188,7 @@ interface ChatListSectionProps {
     { fileCount: number; additions: number; deletions: number }
   >;
   filteredChats: Array<{ id: string }>;
+  globalIndexMap: ReadonlyMap<string, number>;
   canShowPinOption: boolean;
   areAllSelectedPinned: boolean;
   showIcon: boolean;
@@ -1256,6 +1245,7 @@ const ChatListSection = React.memo(function ChatListSection({
   projectsMap,
   workspaceFileStats,
   filteredChats,
+  globalIndexMap,
   canShowPinOption,
   areAllSelectedPinned,
   showIcon,
@@ -1281,20 +1271,12 @@ const ChatListSection = React.memo(function ChatListSection({
 }: ChatListSectionProps) {
   if (chats.length === 0) return null;
 
-  // Pre-compute global indices map to avoid O(n²) findIndex in map()
-  const globalIndexMap = useMemo(() => {
-    const map = new Map<string, number>();
-    filteredChats.forEach((c, i) => map.set(c.id, i));
-    return map;
-  }, [filteredChats]);
-
   return (
     <>
       {title && (
         <div
           className={cn(
-            "flex items-center min-h-6 mb-1",
-            isMultiSelectMode ? "pl-3" : "pl-2",
+            "sidebar-section-title flex items-center",
           )}
         >
           <h3 className="text-xs font-medium text-muted-foreground whitespace-nowrap">
@@ -1302,7 +1284,7 @@ const ChatListSection = React.memo(function ChatListSection({
           </h3>
         </div>
       )}
-      <div className={cn("list-none p-0 m-0", title ? "mb-6" : "mb-2")}>
+      <div className={cn("list-none m-0 flex flex-col gap-0.5 p-0", title && "mb-[var(--sb-section)]")}>
         {chats.map((chat) => {
           const isLoading = loadingChatIds.has(chat.id);
           // For remote chats, compare without prefix; for local, compare directly
@@ -1404,6 +1386,7 @@ const ChatListSection = React.memo(function ChatListSection({
 
 // One collapsible "folder" per project inside the Activity feed
 interface ProjectChatGroupProps extends Omit<ChatListSectionProps, "title"> {
+  groupId: string;
   project: {
     id: string;
     name?: string | null;
@@ -1417,46 +1400,69 @@ interface ProjectChatGroupProps extends Omit<ChatListSectionProps, "title"> {
 }
 
 const ProjectChatGroup = React.memo(function ProjectChatGroup({
+  groupId,
   project,
   isCollapsed,
   onToggleCollapsed,
   chats,
   ...chatListSectionProps
 }: ProjectChatGroupProps) {
+  const [visibleLimit, setVisibleLimit] = useState(PROJECT_CHAT_PAGE_SIZE);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { visibleCount, nextCount } = getProjectChatPage(chats.length, visibleLimit);
+  const visibleChats = useMemo(
+    () => chats.slice(0, visibleCount),
+    [chats, visibleCount],
+  );
+
   if (chats.length === 0) return null;
 
-  const groupId = project?.id ?? "no-project";
   const groupName = project?.name ?? "Other";
 
   return (
     <Collapsible
       open={!isCollapsed}
       onOpenChange={() => onToggleCollapsed(groupId)}
-      className="mb-2"
+      className="mb-1"
     >
       <CollapsibleTrigger asChild>
         <button
+          ref={triggerRef}
           type="button"
-          className="flex min-h-7 w-full items-center gap-2 rounded-md px-2 mb-1 text-muted-foreground transition-colors duration-150 hover:bg-[var(--sidebar-hover)] hover:text-foreground"
+          className="sidebar-row flex w-full items-center gap-2 text-muted-foreground transition-colors duration-150 hover:bg-[var(--sidebar-hover)] hover:text-foreground"
           title={groupName}
         >
+          <ProjectIcon project={project} className="h-4 w-4 shrink-0" />
+          <span className="text-sm font-medium truncate flex-1 text-left">
+            {groupName}
+          </span>
+          <span className="min-w-4 flex-shrink-0 text-right text-[11px] tabular-nums text-muted-foreground/70">
+            {chats.length}
+          </span>
           <ChevronDown
             className={cn(
-              "h-3 w-3 flex-shrink-0 transition-transform duration-150",
+              "h-4 w-4 p-0.5 flex-shrink-0 transition-transform duration-150",
               isCollapsed && "-rotate-90",
             )}
           />
-          <ProjectIcon project={project} className="h-4 w-4" />
-          <span className="text-[13px] font-medium truncate flex-1 text-left">
-            {groupName}
-          </span>
-          <span className="min-w-4 flex-shrink-0 text-center font-mono text-xs font-medium tabular-nums text-muted-foreground/80">
-            {chats.length}
-          </span>
         </button>
       </CollapsibleTrigger>
-      <CollapsibleContent className="pl-4">
-        <ChatListSection chats={chats} {...chatListSectionProps} />
+      <CollapsibleContent className="pt-0.5">
+        <ChatListSection chats={visibleChats} {...chatListSectionProps} />
+        {nextCount > 0 && (
+          <button
+            type="button"
+            aria-label={`Show more chats in ${groupName}`}
+            onClick={() => {
+              // The final activation removes this button, so keep keyboard focus in the group.
+              if (visibleCount + nextCount === chats.length) triggerRef.current?.focus();
+              setVisibleLimit((limit) => limit + PROJECT_CHAT_PAGE_SIZE);
+            }}
+            className="sidebar-show-more mt-0.5 inline-flex min-h-7 items-center px-[var(--sb-inset)] text-left text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <span>Show more</span>
+          </button>
+        )}
       </CollapsibleContent>
     </Collapsible>
   );
@@ -1494,7 +1500,7 @@ const SidebarNavItem = memo(function SidebarNavItem({
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "sidebar-nav-item flex items-center gap-2 min-h-7 w-full px-2 rounded-md text-[13px] transition-colors duration-150",
+        "sidebar-row sidebar-nav-item flex items-center gap-2 w-full text-sm transition-colors duration-150",
         isActive
           ? "bg-[var(--sidebar-selected)] text-foreground"
           : "text-muted-foreground hover:text-foreground hover:bg-[var(--sidebar-hover)]",
@@ -1588,13 +1594,13 @@ const InboxButton = memo(function InboxButton() {
       onClick={handleClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "sidebar-nav-item flex items-center gap-2 w-full px-2 min-h-7 rounded-md text-[13px] font-medium transition-colors duration-150",
+        "sidebar-row sidebar-nav-item flex items-center gap-2 w-full text-sm font-medium transition-colors duration-150",
         isActive
           ? "bg-[var(--sidebar-selected)] text-foreground"
           : "text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground",
       )}
     >
-      <SidebarInboxIcon className="h-4 w-4" />
+      <SidebarInboxIcon className="h-4 w-4 shrink-0" />
       <span className="flex-1 text-left">Inbox</span>
       {inboxUnreadCount > 0 && (
         <span className="text-muted-foreground text-xs tabular-nums min-w-4 text-right">
@@ -1620,11 +1626,11 @@ const AutomationsButton = memo(function AutomationsButton() {
       type="button"
       onClick={handleClick}
       className={cn(
-        "sidebar-nav-item group flex items-center gap-2 w-full px-2 min-h-7 rounded-md text-[13px] font-medium transition-colors duration-150",
+        "sidebar-row sidebar-nav-item group flex items-center gap-2 w-full text-sm font-medium transition-colors duration-150",
         "text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground",
       )}
     >
-      <SidebarAutomationsIcon className="h-4 w-4" />
+      <SidebarAutomationsIcon className="h-4 w-4 shrink-0" />
       <span className="flex-1 text-left">Automations</span>
       <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150" />
     </button>
@@ -1651,6 +1657,8 @@ interface SidebarHeaderProps {
   onOpenArchive: () => void;
   onNewThread: () => void;
   newThreadHotkey: string | null | undefined;
+  onToggleSidebar?: () => void;
+  toggleSidebarHotkey: string | null | undefined;
 }
 
 const SidebarHeader = memo(function SidebarHeader({
@@ -1669,6 +1677,8 @@ const SidebarHeader = memo(function SidebarHeader({
   onOpenArchive,
   onNewThread,
   newThreadHotkey,
+  onToggleSidebar,
+  toggleSidebarHotkey,
 }: SidebarHeaderProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const showOfflineFeatures = useAtomValue(showOfflineModeFeaturesAtom);
@@ -1704,7 +1714,7 @@ const SidebarHeader = memo(function SidebarHeader({
       />
 
       {/* Team dropdown - below traffic lights */}
-      <div className="px-3 pt-3 pb-4">
+      <div className="px-2 pt-3 pb-2">
         <div className="flex items-center gap-1">
           <div className="flex-1 min-w-0">
             <DropdownMenu
@@ -1714,15 +1724,15 @@ const SidebarHeader = memo(function SidebarHeader({
               <DropdownMenuTrigger asChild>
                 <ButtonCustom
                   variant="ghost"
-                  className="h-7 px-1 justify-start hover:bg-[var(--sidebar-hover)] rounded-md group/team-button max-w-full gap-0"
+                  className="sidebar-row h-7 justify-start hover:bg-[var(--sidebar-hover)] group/team-button max-w-full gap-0"
                   suppressHydrationWarning
                 >
-                  <div className="flex items-center gap-1.5 min-w-0 max-w-full">
-                    <div className="flex items-center justify-center flex-shrink-0">
-                      <Logo className="w-5 h-5 text-muted-foreground" />
+                  <div className="flex items-center gap-2 min-w-0 max-w-full">
+                    <div className="sidebar-brand-mark flex h-4 w-4 items-center justify-center flex-shrink-0 rounded-sm">
+                      <Logo className="w-4 h-4 text-foreground" />
                     </div>
                     <div className="min-w-0 flex-1 overflow-hidden">
-                      <div className="text-[13px] font-semibold leading-snug text-foreground truncate">
+                      <div className="text-sm font-medium leading-snug text-foreground truncate">
                         Instructor
                       </div>
                     </div>
@@ -1950,42 +1960,54 @@ const SidebarHeader = memo(function SidebarHeader({
             </DropdownMenu>
           </div>
 
-          {/* Search toggle */}
           <Tooltip delayDuration={500}>
             <TooltipTrigger asChild>
               <button
                 type="button"
                 onClick={onToggleSearch}
-                className={cn(
-                  "flex shrink-0 items-center justify-center h-7 w-7 rounded-md transition-colors duration-150",
-                  searchOpen
-                    ? "bg-foreground/10 text-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-foreground/10",
-                )}
-                style={{
-                  // @ts-expect-error - WebKit-specific property
-                  WebkitAppRegion: "no-drag",
-                }}
                 aria-label="Search chats and commands"
+                className={cn(
+                  "no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors duration-150",
+                  searchOpen
+                    ? "bg-[var(--sidebar-selected)] text-foreground"
+                    : "text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground",
+                )}
               >
                 <SearchIcon className="h-3.5 w-3.5" />
               </button>
             </TooltipTrigger>
-            <TooltipContent>
-              Search
-              <Kbd>⌘K</Kbd>
-            </TooltipContent>
+            <TooltipContent>Search chats and commands</TooltipContent>
           </Tooltip>
 
+          {!isMobileFullscreen && onToggleSidebar && (
+            <Tooltip delayDuration={500}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onToggleSidebar}
+                  aria-label="Close sidebar"
+                  className="no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground"
+                >
+                  <IconDoubleChevronLeft className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Close sidebar {toggleSidebarHotkey && <Kbd>{toggleSidebarHotkey}</Kbd>}
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+
+        <div className="mt-3">
           <Tooltip delayDuration={500}>
             <TooltipTrigger asChild>
               <button
                 type="button"
                 onClick={onNewThread}
-                aria-label="New thread"
-                className="no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--sidebar-selected)] text-foreground transition-colors hover:bg-foreground/15"
+                className="sidebar-row sidebar-new-thread no-drag flex w-full items-center gap-2 text-left text-sm font-medium text-foreground transition-colors"
               >
-                <SquarePen className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <SquarePen className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                <span>New thread</span>
               </button>
             </TooltipTrigger>
             <TooltipContent>
@@ -2046,6 +2068,7 @@ export function AgentsSidebar({
   const topGradientRef = useRef<HTMLDivElement>(null);
   const bottomGradientRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const scrollContentRef = useRef<HTMLDivElement>(null);
 
   // Multiple drafts state - uses event-based sync instead of polling
   const drafts = useNewChatDrafts();
@@ -2786,6 +2809,12 @@ export function AgentsSidebar({
     };
   }, [agentChats, pinnedChatIds]);
 
+  const globalIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    filteredChats.forEach((chat, index) => map.set(chat.id, index));
+    return map;
+  }, [filteredChats]);
+
   // Group the Activity feed (unpinned chats) by project - order follows first
   // appearance in unpinnedAgents, which is already sorted newest-first
   const NO_PROJECT_KEY = "__no_project__";
@@ -3495,22 +3524,18 @@ export function AgentsSidebar({
     if (!container) return;
 
     const checkScroll = () => {
-      const needsScroll = container.scrollHeight > container.clientHeight;
-      if (needsScroll) {
-        if (bottomGradientRef.current)
-          bottomGradientRef.current.style.opacity = "1";
-        if (topGradientRef.current) topGradientRef.current.style.opacity = "0";
-      } else {
-        if (bottomGradientRef.current)
-          bottomGradientRef.current.style.opacity = "0";
-        if (topGradientRef.current) topGradientRef.current.style.opacity = "0";
-      }
+      const remaining = container.scrollHeight - container.clientHeight - container.scrollTop;
+      if (bottomGradientRef.current)
+        bottomGradientRef.current.style.opacity = remaining > 5 ? "1" : "0";
+      if (topGradientRef.current)
+        topGradientRef.current.style.opacity = container.scrollTop > 5 ? "1" : "0";
     };
 
     checkScroll();
     // Re-check when content might change
     const resizeObserver = new ResizeObserver(checkScroll);
     resizeObserver.observe(container);
+    if (scrollContentRef.current) resizeObserver.observe(scrollContentRef.current);
 
     return () => resizeObserver.disconnect();
   }, [filteredChats]);
@@ -3677,10 +3702,12 @@ export function AgentsSidebar({
         onOpenArchive={handleOpenArchive}
         onNewThread={handleNewAgent}
         newThreadHotkey={newWorkspaceHotkey}
+        onToggleSidebar={onToggleSidebar}
+        toggleSidebarHotkey={toggleSidebarHotkey}
       />
 
       {/* Primary navigation stays separate from the project tree. */}
-      <nav aria-label="Main navigation" className="px-3 pb-6 flex-shrink-0 space-y-0.5">
+      <nav aria-label="Main navigation" className="px-2 pb-[var(--sb-section)] flex-shrink-0 space-y-1">
         <SidebarNavItem
           icon={Home}
           label="Home"
@@ -3710,6 +3737,16 @@ export function AgentsSidebar({
         )}
         <InboxButton />
         <AutomationsButton />
+        <SidebarNavItem
+          icon={SettingsIcon}
+          label="Settings"
+          isActive={false}
+          onClick={() => {
+            setSettingsActiveTab("preferences");
+            setSettingsDialogOpen(true);
+          }}
+          tooltip={settingsHotkey ? <Kbd>{settingsHotkey}</Kbd> : undefined}
+        />
       </nav>
 
       {/* Scrollable Agents List */}
@@ -3717,18 +3754,15 @@ export function AgentsSidebar({
         <div
           ref={scrollContainerRef}
           onScroll={handleAgentsScroll}
-          className={cn(
-            "h-full overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent",
-            isMultiSelectMode ? "px-0" : "px-3",
-          )}
+          className="h-full overflow-y-auto overscroll-contain px-2 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent"
         >
+          <div ref={scrollContentRef}>
           {/* Drafts Section - always show regardless of chat source mode */}
           {drafts.length > 0 && (
-            <div className="mb-6">
+            <div className="mb-[var(--sb-section)]">
               <div
                 className={cn(
-                  "flex items-center h-4 mb-1",
-                  isMultiSelectMode ? "pl-3" : "pl-2",
+                  "sidebar-section-title flex items-center",
                 )}
               >
                 <h3 className="text-xs font-medium text-muted-foreground whitespace-nowrap">
@@ -3778,6 +3812,7 @@ export function AgentsSidebar({
                   projectsMap,
                   workspaceFileStats,
                   filteredChats,
+                  globalIndexMap,
                   canShowPinOption,
                   areAllSelectedPinned,
                   showIcon: showWorkspaceIcon,
@@ -3824,8 +3859,7 @@ export function AgentsSidebar({
                     {projectGroups.length > 0 && (
                       <div
                         className={cn(
-                          "mb-2 flex h-6 items-center",
-                          isMultiSelectMode ? "pl-3 pr-2" : "px-2",
+                          "sidebar-section-title sidebar-section-title-with-action flex items-center",
                         )}
                       >
                         <h3 className="text-xs font-medium text-muted-foreground whitespace-nowrap">
@@ -3836,7 +3870,7 @@ export function AgentsSidebar({
                             <button
                               type="button"
                               onClick={handleNewAgent}
-                              className="ml-auto flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
+                              className="ml-auto flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
                               aria-label="New thread"
                             >
                               <PlusIcon className="h-3.5 w-3.5" />
@@ -3866,6 +3900,7 @@ export function AgentsSidebar({
                     {projectGroups.map((group) => (
                       <ProjectChatGroup
                         key={group.groupId}
+                        groupId={group.groupId}
                         project={group.project}
                         chats={group.chats}
                         isCollapsed={collapsedProjectIds.has(group.groupId)}
@@ -3877,6 +3912,7 @@ export function AgentsSidebar({
                 );
               })()
             : null}
+          </div>
         </div>
 
         {/* Top gradient fade (appears when scrolled down) */}
@@ -3946,35 +3982,17 @@ export function AgentsSidebar({
             onAnimationComplete={() => {
               hasFooterAnimated.current = true;
             }}
-            className="p-3 flex flex-col gap-2"
+            className="px-2 pb-3"
           >
             <div className="flex items-center">
-              {/* Settings Button */}
-              <Tooltip delayDuration={500}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Settings"
-                    onClick={() => {
-                      setSettingsActiveTab("preferences");
-                      setSettingsDialogOpen(true);
-                    }}
-                    className="flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70"
-                  >
-                    <SettingsIcon className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Settings
-                  {settingsHotkey && (
-                    <>
-                      {" "}
-                      <Kbd>{settingsHotkey}</Kbd>
-                    </>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-
+              <button
+                type="button"
+                onClick={() => window.open(FEEDBACK_URL, "_blank")}
+                className="sidebar-row flex w-full items-center gap-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground"
+              >
+                <QuestionCircleIcon className="h-4 w-4 shrink-0" />
+                <span>Feedback</span>
+              </button>
               {/* Invisible anchor - keeps the archive popover positioned near the
                   footer even though it's now opened from the logo dropdown menu */}
               <ArchivePopover
@@ -3987,26 +4005,6 @@ export function AgentsSidebar({
                   />
                 }
               />
-
-              <div className="flex-1" />
-              {!isMobileFullscreen && (
-                <Tooltip delayDuration={500}>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={onToggleSidebar}
-                      aria-label="Close sidebar"
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground"
-                    >
-                      <IconDoubleChevronLeft className="h-3.5 w-3.5" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    Close sidebar
-                    {toggleSidebarHotkey && <Kbd>{toggleSidebarHotkey}</Kbd>}
-                  </TooltipContent>
-                </Tooltip>
-              )}
             </div>
           </motion.div>
         )}
