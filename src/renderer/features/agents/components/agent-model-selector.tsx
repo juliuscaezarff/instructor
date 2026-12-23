@@ -157,7 +157,7 @@ function CodexThinkingSubMenu({
         onMouseEnter={handleTriggerEnter}
         onMouseLeave={handleTriggerLeave}
         className={cn(
-          "flex items-center justify-between gap-1.5 min-h-[32px] py-[5px] px-1.5 mx-1 rounded-md text-sm cursor-default select-none outline-none transition-colors",
+          "flex items-center justify-between gap-1.5 min-h-[30px] py-1 px-2 mx-1 rounded-lg text-[13px] cursor-default select-none outline-none transition-colors",
           showSub
             ? "dark:bg-neutral-800 bg-accent text-foreground"
             : "dark:hover:bg-neutral-800 hover:text-foreground",
@@ -181,7 +181,7 @@ function CodexThinkingSubMenu({
             ref={subMenuRef}
             onMouseEnter={cancelClose}
             onMouseLeave={handleSubLeave}
-            className="fixed z-50 min-w-[180px] overflow-auto rounded-[10px] border border-border bg-popover text-sm text-popover-foreground shadow-lg py-1 animate-in fade-in-0 zoom-in-95 slide-in-from-left-2"
+            className="fixed z-50 min-w-[180px] overflow-auto overscroll-contain rounded-xl border border-border bg-popover text-sm text-popover-foreground shadow-lg py-1 animate-in fade-in-0 zoom-in-95 slide-in-from-left-2"
             style={{ top: subPos.top, left: subPos.left }}
           >
             {thinkings.map((thinking) => {
@@ -190,7 +190,7 @@ function CodexThinkingSubMenu({
                 <button
                   key={thinking}
                   onClick={() => onSelectThinking(thinking)}
-                  className="flex items-center justify-between gap-4 min-h-[32px] py-[5px] px-1.5 mx-1 w-[calc(100%-8px)] rounded-md text-sm cursor-default select-none outline-none dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
+                  className="flex items-center justify-between gap-4 min-h-[30px] py-1 px-2 mx-1 w-[calc(100%-8px)] rounded-lg text-[13px] cursor-default select-none outline-none dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
                 >
                   <span>{formatCodexThinkingLabel(thinking)}</span>
                   {isSelected && (
@@ -538,7 +538,7 @@ export function AgentModelSelector({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground transition-[background-color,color] duration-150 ease-out rounded-md outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70",
+            "flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-0.5 text-sm text-muted-foreground transition-[background-color,color] duration-150 ease-out outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring/70",
             "hover:text-foreground hover:bg-muted/50",
             triggerClassName,
           )}
@@ -549,7 +549,7 @@ export function AgentModelSelector({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className={cn("w-64 p-0", contentClassName)}
+        className={cn("w-60 max-w-[calc(100vw-2rem)] overscroll-contain rounded-xl p-0", contentClassName)}
         align="start"
       >
         <Command shouldFilter={false}>
@@ -557,6 +557,7 @@ export function AgentModelSelector({
             placeholder="Search models..."
             value={search}
             onValueChange={setSearch}
+            wrapperClassName="rounded-lg"
           />
 
           {/* Claude thinking toggle */}
@@ -565,12 +566,12 @@ export function AgentModelSelector({
             !claude.hasCustomModelConfig && (
             <>
               <div
-                className="flex items-center justify-between min-h-[32px] py-[5px] px-1.5 mx-1"
+                className="flex items-center justify-between min-h-[30px] py-1 px-2 mx-1"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center gap-1.5">
                   <ThinkingIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-sm">Thinking</span>
+                  <span className="text-[13px]">Thinking</span>
                 </div>
                 <Switch
                   checked={claude.thinkingEnabled}
@@ -598,7 +599,7 @@ export function AgentModelSelector({
             )
           })()}
 
-          <CommandList className="max-h-[300px] overflow-y-auto">
+          <CommandList className="max-h-[300px] overflow-y-auto overscroll-contain">
             {filteredModels.length > 0 ? (
               <CommandGroup>
                 {filteredModels.map((item) => {
@@ -611,7 +612,7 @@ export function AgentModelSelector({
                       value={getItemKey(item)}
                       onSelect={() => handleItemClick(item)}
                       disabled={disabled}
-                      className={cn("gap-2", crossProvider && "opacity-60")}
+                      className={cn("min-h-[30px] gap-2 rounded-lg px-2 py-1 text-[13px]", crossProvider && "opacity-60")}
                     >
                       {getItemIcon(item)}
                       <span className="truncate flex-1">{getItemLabel(item)}</span>
@@ -619,7 +620,7 @@ export function AgentModelSelector({
                         <span className="text-[10px] text-muted-foreground shrink-0">New chat</span>
                       )}
                       {selected && (
-                        <CheckIcon className="h-4 w-4 shrink-0" />
+                        <CheckIcon className="h-3.5 w-3.5 shrink-0" />
                       )}
                     </CommandItem>
                   )
@@ -637,7 +638,7 @@ export function AgentModelSelector({
                   onOpenModelsSettings()
                   handleOpenChange(false)
                 }}
-                className="flex items-center gap-1.5 min-h-[32px] py-[5px] px-1.5 mx-1 w-[calc(100%-8px)] rounded-md text-sm cursor-default select-none outline-none dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
+                className="flex items-center gap-1.5 min-h-[30px] py-1 px-2 mx-1 w-[calc(100%-8px)] rounded-lg text-[13px] cursor-default select-none outline-none dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
               >
                 <span className="flex-1 text-left">Add Models</span>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
