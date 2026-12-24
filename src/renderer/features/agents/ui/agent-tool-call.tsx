@@ -21,12 +21,12 @@ interface AgentToolCallProps {
 
 export const AgentToolCall = memo(
   function AgentToolCall({
-    icon: _Icon,
+    icon: Icon,
     title,
     subtitle,
     tooltipContent,
     isPending,
-    isError: _isError,
+    isError,
     isNested,
     onClick,
   }: AgentToolCallProps) {
@@ -39,16 +39,11 @@ export const AgentToolCall = memo(
       ? " cursor-pointer hover:text-muted-foreground transition-colors"
       : ""
 
-    const subtitleElement = subtitleStr ? (
+    const subtitleNode = subtitleStr ? (onClick ? <button type="button" className={`text-muted-foreground/60 text-left font-normal truncate min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring${clickableClass}`} dangerouslySetInnerHTML={{ __html: subtitleStr }} onClick={onClick} /> : <span className="text-muted-foreground/60 font-normal truncate min-w-0" dangerouslySetInnerHTML={{ __html: subtitleStr }} />) : null
+    const subtitleElement = subtitleNode ? (
       tooltipContent ? (
         <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              className={`text-muted-foreground/60 font-normal truncate min-w-0${clickableClass}`}
-              dangerouslySetInnerHTML={{ __html: subtitleStr }}
-              onClick={onClick}
-            />
-          </TooltipTrigger>
+          <TooltipTrigger asChild>{subtitleNode}</TooltipTrigger>
           <TooltipContent
             side="top"
             className="px-2 py-1.5 max-w-none flex items-center justify-center"
@@ -59,11 +54,7 @@ export const AgentToolCall = memo(
           </TooltipContent>
         </Tooltip>
       ) : (
-        <span
-          className={`text-muted-foreground/60 font-normal truncate min-w-0${clickableClass}`}
-          dangerouslySetInnerHTML={{ __html: subtitleStr }}
-          onClick={onClick}
-        />
+        subtitleNode
       )
     ) : null
 
@@ -73,10 +64,7 @@ export const AgentToolCall = memo(
           isNested ? "px-2.5" : "rounded-md px-2"
         }`}
       >
-        {/* Icon container - commented out like canvas, uncomment to show icons */}
-        {/* <div className="flex-shrink-0 flex text-muted-foreground items-start pt-[1px]">
-          <_Icon className="w-3.5 h-3.5" />
-        </div> */}
+        <Icon className={`h-3.5 w-3.5 shrink-0 ${isError ? "text-destructive" : "text-muted-foreground"}`} />
 
         {/* Content container - matches canvas exactly */}
         <div className="flex-1 min-w-0 flex items-center gap-1.5">
@@ -103,6 +91,7 @@ export const AgentToolCall = memo(
     // Custom comparison for memoization (copied from canvas)
     return (
       prevProps.title === nextProps.title &&
+      prevProps.icon === nextProps.icon &&
       prevProps.subtitle === nextProps.subtitle &&
       prevProps.tooltipContent === nextProps.tooltipContent &&
       prevProps.isPending === nextProps.isPending &&
