@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useState, useEffect, useMemo, useCallback, useRef } from "react"
-import { useAtomValue, useSetAtom } from "jotai"
+import { useAtomValue } from "jotai"
 import { useCodeTheme } from "../../../lib/hooks/use-code-theme"
 import { highlightCode } from "../../../lib/themes/shiki-theme-loader"
 import {
@@ -20,7 +20,8 @@ import { AgentToolInterrupted } from "./agent-tool-interrupted"
 import { areToolPropsEqual } from "./agent-tool-utils"
 import { getFileIconByExtension } from "../mentions/agents-file-mention"
 import { useFileOpen } from "../mentions"
-import { agentsDiffSidebarOpenAtom, agentsFocusedDiffFileAtom, selectedProjectAtom } from "../atoms"
+import { selectedProjectAtom } from "../atoms"
+import { useOpenAgentDiff } from "./use-open-agent-diff"
 import { cn } from "../../../lib/utils"
 
 interface AgentEditToolProps {
@@ -28,6 +29,7 @@ interface AgentEditToolProps {
   messageId?: string
   partIndex?: number
   chatStatus?: string
+  chatId: string
 }
 
 // Removed local highlighter - using centralized loader from lib/themes/shiki-theme-loader
@@ -218,14 +220,14 @@ export const AgentEditTool = memo(function AgentEditTool({
   messageId,
   partIndex,
   chatStatus,
+  chatId,
 }: AgentEditToolProps) {
   const [isOutputExpanded, setIsOutputExpanded] = useState(false)
-  const { isPending, isInterrupted } = getToolStatus(part, chatStatus)
+  const { isPending, isInterrupted, isError } = getToolStatus(part, chatStatus)
   const codeTheme = useCodeTheme()
 
   // Atoms for opening diff sidebar and focusing on file
-  const setDiffSidebarOpen = useSetAtom(agentsDiffSidebarOpenAtom)
-  const setFocusedDiffFile = useSetAtom(agentsFocusedDiffFileAtom)
+  const openDiff = useOpenAgentDiff(chatId)
   const selectedProject = useAtomValue(selectedProjectAtom)
   const projectPath = selectedProject?.path
   const onOpenFile = useFileOpen()
@@ -250,19 +252,18 @@ export const AgentEditTool = memo(function AgentEditTool({
   const structuredPatch = part.output?.structuredPatch
 
   // Extract filename from path
-  const filename = filePath ? filePath.split("/").pop() || "file" : ""
+  const filename = filePath ? filePath.replace(/\\/g, "/").split("/").pop() || "file" : ""
 
   // Get clean display path (remove sandbox/project prefix to show project-relative path)
   const displayPath = useMemo(() => {
-    return getDisplayPath(filePath, projectPath)
+    return getDisplayPath(filePath.replace(/\\/g, "/"), projectPath?.replace(/\\/g, "/"))
   }, [filePath, projectPath])
 
   // Handler to open diff sidebar and focus on this file
   const handleOpenInDiff = useCallback(() => {
     if (!displayPath) return
-    setDiffSidebarOpen(true)
-    setFocusedDiffFile(displayPath)
-  }, [displayPath, setDiffSidebarOpen, setFocusedDiffFile])
+    openDiff(displayPath)
+  }, [displayPath, openDiff])
 
   // Memoized click handlers to prevent inline function re-creation
   const handleHeaderClick = useCallback(() => {
@@ -490,26 +491,29 @@ export const AgentEditTool = memo(function AgentEditTool({
       data-part-index={partIndex}
       data-part-type={toolPrefix}
       data-tool-file-path={displayPath}
-      className="rounded-lg border border-border bg-muted/30 overflow-hidden mx-2"
+      className="min-w-0 px-2 py-1"
     >
       {/* Header - clickable to expand, fixed height to prevent layout shift */}
       <div
         onClick={hasVisibleContent ? handleHeaderClick : undefined}
         className={cn(
-          "flex items-center justify-between pl-2.5 pr-0.5 h-7",
-          hasVisibleContent && !isPending && !isInputStreaming && "cursor-pointer hover:bg-muted/50 transition-colors duration-150",
+          "flex items-center justify-between gap-2 min-h-7",
+          hasVisibleContent && !isPending && !isInputStreaming && "cursor-pointer",
         )}
       >
-        <div
+        <button
+          type="button"
+          disabled={!filePath}
           onClick={handleFilenameClick}
           className={cn(
-            "flex items-center gap-1.5 text-xs truncate flex-1 min-w-0",
+            "flex items-center gap-1.5 rounded text-left text-xs truncate flex-1 min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
             displayPath && "cursor-pointer hover:text-foreground",
           )}
         >
           {FileIcon && (
             <FileIcon className="w-2.5 h-2.5 flex-shrink-0 text-muted-foreground" />
           )}
+          <span className="shrink-0 text-muted-foreground">{isInterrupted ? "Edit interrupted" : isError ? "Failed to edit" : headerAction}</span>
           {/* Filename with shimmer during progress */}
           <Tooltip>
             <TooltipTrigger asChild>
@@ -533,10 +537,11 @@ export const AgentEditTool = memo(function AgentEditTool({
               </span>
             </TooltipContent>
           </Tooltip>
-        </div>
+        </button>
 
         {/* Status and expand button */}
         <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
+          {!isPending && !isInputStreaming && !isError && !isInterrupted && displayPath && <button type="button" onClick={(event) => { event.stopPropagation(); handleOpenInDiff() }} className="rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">View changes</button>}
           {/* Diff stats - only show when not pending */}
           {!isPending && !isInputStreaming && diffStats && (
             <div className="flex items-center gap-1.5 text-xs">
@@ -558,6 +563,9 @@ export const AgentEditTool = memo(function AgentEditTool({
             ) : hasVisibleContent ? (
               <button
                 onClick={handleExpandButtonClick}
+                type="button"
+                aria-label={isOutputExpanded ? "Hide edit details" : "Show edit details"}
+                aria-expanded={isOutputExpanded}
                 className="p-1 rounded-md hover:bg-accent transition-[background-color,transform] duration-150 ease-out active:scale-95"
               >
                 <div className="relative w-4 h-4">
@@ -584,12 +592,14 @@ export const AgentEditTool = memo(function AgentEditTool({
         </div>
       </div>
 
+      {isError && <p className="mt-1 text-xs text-destructive">{String(part.errorText || part.error || "The file edit failed.")}</p>}
+
       {/* Content - git-style diff with syntax highlighting */}
-      {hasVisibleContent && (
+      {hasVisibleContent && (isOutputExpanded || isInputStreaming) && (
         <div
           onClick={handleContentClick}
           className={cn(
-            "border-t border-border transition-colors duration-150 font-mono text-xs",
+            "ml-1.5 border-l border-border pl-3 transition-colors duration-150 font-mono text-xs",
             isOutputExpanded
               ? "max-h-[200px] overflow-y-auto"
               : "h-[72px] overflow-hidden", // Fixed height when collapsed
@@ -637,4 +647,4 @@ export const AgentEditTool = memo(function AgentEditTool({
       )}
     </div>
   )
-}, areToolPropsEqual)
+}, (previous, next) => previous.chatId === next.chatId && areToolPropsEqual(previous, next))

@@ -5,8 +5,6 @@ import { useAtom, useAtomValue } from "jotai"
 import { TextShimmer } from "../../../components/ui/text-shimmer"
 import {
   IconSpinner,
-  ExpandIcon,
-  CollapseIcon,
   CheckIcon,
   PlanIcon,
   IconDoubleChevronRight,
@@ -16,6 +14,7 @@ import { getToolStatus } from "./agent-tool-registry"
 import { areToolPropsEqual } from "./agent-tool-utils"
 import { cn } from "../../../lib/utils"
 import { Circle } from "lucide-react"
+import { ChainOfThought, ChainOfThoughtStep } from "../../../components/ui/chain-of-thought"
 import { AgentToolCall } from "./agent-tool-call"
 import { currentTodosAtomFamily } from "../atoms"
 import { alwaysExpandTodoListAtom } from "../../../lib/atoms"
@@ -112,89 +111,6 @@ function getStatusVerb(status: TodoItem["status"], content: string): string {
   }
 }
 
-// Get icon component for status
-function getStatusIconComponent(status: TodoItem["status"]) {
-  switch (status) {
-    case "completed":
-      return CheckIcon
-    case "in_progress":
-      return IconSpinner
-    default:
-      return Circle
-  }
-}
-
-// Pie-style progress circle - fills sectors like pizza slices
-const ProgressCircle = ({
-  completed,
-  total,
-  size = 16,
-  className,
-}: {
-  completed: number
-  total: number
-  size?: number
-  className?: string
-}) => {
-  const cx = size / 2
-  const cy = size / 2
-  const outerRadius = (size - 1) / 2
-  const innerRadius = outerRadius - 1.5 // Leave space for outer border
-
-  // Create pie segments (no borders on segments, just fill)
-  const segments = []
-  for (let i = 0; i < total; i++) {
-    const startAngle = (i / total) * 360 - 90 // Start from top
-    const endAngle = ((i + 1) / total) * 360 - 90
-    const gap = total > 1 ? 4 : 0 // Gap between segments
-    const adjustedStartAngle = startAngle + gap / 2
-    const adjustedEndAngle = endAngle - gap / 2
-
-    // Convert to radians
-    const startRad = (adjustedStartAngle * Math.PI) / 180
-    const endRad = (adjustedEndAngle * Math.PI) / 180
-
-    // Calculate arc points
-    const x1 = cx + innerRadius * Math.cos(startRad)
-    const y1 = cy + innerRadius * Math.sin(startRad)
-    const x2 = cx + innerRadius * Math.cos(endRad)
-    const y2 = cy + innerRadius * Math.sin(endRad)
-
-    const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0
-    const pathData = `M ${cx} ${cy} L ${x1} ${y1} A ${innerRadius} ${innerRadius} 0 ${largeArcFlag} 1 ${x2} ${y2} Z`
-
-    segments.push(
-      <path
-        key={i}
-        d={pathData}
-        fill={i < completed ? "currentColor" : "transparent"}
-        opacity={i < completed ? 0.7 : 0.15}
-      />,
-    )
-  }
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className={cn("text-muted-foreground", className)}
-    >
-      {/* Outer border circle */}
-      <circle
-        cx={cx}
-        cy={cy}
-        r={outerRadius}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={0.5}
-        opacity={0.3}
-      />
-      {segments}
-    </svg>
-  )
-}
-
 const TodoStatusIcon = ({
   status,
   isPending,
@@ -270,42 +186,6 @@ const TodoChangeItem = memo(function TodoChangeItem({
   )
 })
 
-// Memoized component for rendering individual todo list items in expanded view
-const TodoListItem = memo(function TodoListItem({
-  todo,
-  isPending,
-  isLast,
-}: {
-  todo: TodoItem
-  isPending: boolean
-  isLast: boolean
-}) {
-  return (
-    <div
-      className={cn(
-        "flex items-center gap-2 px-2.5 py-1.5",
-        !isLast && "border-b border-border/30",
-      )}
-    >
-      <TodoStatusIcon status={todo.status} isPending={isPending} />
-      <span
-        className={cn(
-          "text-xs truncate",
-          isPending
-            ? "text-muted-foreground"
-            : todo.status === "completed"
-              ? "line-through text-muted-foreground"
-              : todo.status === "pending"
-                ? "text-muted-foreground"
-                : "text-foreground",
-        )}
-      >
-        {todo.content}
-      </span>
-    </div>
-  )
-})
-
 export const AgentTodoTool = memo(function AgentTodoTool({
   part,
   chatStatus,
@@ -337,7 +217,7 @@ export const AgentTodoTool = memo(function AgentTodoTool({
   const newTodos = part.input?.todos || part.output?.newTodos || []
 
   // Check if we're still streaming input (data not yet complete)
-  const isStreaming = part.state === "input-streaming"
+  const isStreaming = part.state === "input-streaming" && (chatStatus === undefined || chatStatus === "streaming" || chatStatus === "submitted")
 
   // Determine if this is the creation tool call
   // A tool call is the "creation" if:
@@ -388,7 +268,7 @@ export const AgentTodoTool = memo(function AgentTodoTool({
 
   // State for expanded/collapsed - initialize based on user preference
   const [isExpanded, setIsExpanded] = useState(alwaysExpandTodoList)
-  const { isPending } = getToolStatus(part, chatStatus)
+  const { isPending, isError, isInterrupted } = getToolStatus(part, chatStatus)
 
   // Sync isExpanded with alwaysExpandTodoList preference when it changes
   // Only auto-expand, don't auto-collapse (respect user's manual collapse)
@@ -401,21 +281,6 @@ export const AgentTodoTool = memo(function AgentTodoTool({
   // Memoized click handlers to prevent inline function re-creation
   const handleToggleExpand = useCallback(() => {
     setIsExpanded(prev => !prev)
-  }, [])
-
-  const handleExpand = useCallback(() => {
-    setIsExpanded(true)
-  }, [])
-
-  const handleCollapse = useCallback(() => {
-    setIsExpanded(false)
-  }, [])
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault()
-      setIsExpanded(prev => !prev)
-    }
   }, [])
 
   // Update synced todos whenever newTodos change
@@ -504,11 +369,8 @@ export const AgentTodoTool = memo(function AgentTodoTool({
     // For creation tool calls, show the placeholder - also sticky with top offset
     // z-[5] ensures todo stays below user message (z-10) when both are sticky
     return (
-      <div
-        className="mx-2 sticky z-[5] bg-background"
-        style={{ top: 'calc(var(--user-message-height, 28px) - 29px)' }}
-      >
-        <div className="rounded-lg border border-border bg-muted/30 px-2.5 py-1.5">
+      <div className="px-2 py-1">
+        <div>
           <div className="flex items-center gap-1.5">
             <PlanIcon className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
             <span className="text-xs font-medium whitespace-nowrap flex-shrink-0">
@@ -520,7 +382,7 @@ export const AgentTodoTool = memo(function AgentTodoTool({
                   Creating to-do list...
                 </TextShimmer>
               ) : (
-                "Creating to-do list..."
+                isError ? "To-do update failed" : isInterrupted ? "To-do update interrupted" : "Creating to-do list..."
               )}
             </span>
           </div>
@@ -620,136 +482,20 @@ export const AgentTodoTool = memo(function AgentTodoTool({
   const completedCount = displayTodos.filter(
     (t) => t.status === "completed",
   ).length
-  const inProgressCount = displayTodos.filter(
-    (t) => t.status === "in_progress",
-  ).length
   const totalTodos = displayTodos.length
-
-  // For visual progress, count completed + in_progress tasks
-  // This way when a task starts, the segment fills immediately
-  const visualProgress = completedCount + inProgressCount
-
   // Find current task (first in_progress, or first pending if none in progress)
   const currentTask = displayTodos.find((t) => t.status === "in_progress")
     || displayTodos.find((t) => t.status === "pending")
 
-  // Find current task index for progress display
-  const currentTaskIndex = currentTask
-    ? displayTodos.findIndex((t) => t === currentTask) + 1
-    : completedCount
-
   return (
-    <div
-      className={cn(
-        "mx-2",
-        // Make entire creation todo sticky
-        // z-[5] ensures todo stays below user message (z-10) when both are sticky
-        isCreationToolCall && "sticky z-[5] bg-background"
-      )}
-      style={isCreationToolCall ? {
-        // Offset so TOP BLOCK (title) goes fully under user message
-        // TOP BLOCK height: py-1.5 (12px) + text-xs (~16px) + border (1px) = ~29px
-        top: 'calc(var(--user-message-height, 28px) - 29px)'
-      } : undefined}
-    >
-      {/* TOP BLOCK - Plan title with expand/collapse button */}
-      <div
-        className="rounded-t-lg border border-b-0 border-border bg-muted/30 px-2.5 py-1.5 cursor-pointer hover:bg-muted/40 transition-colors duration-150"
-        onClick={handleToggleExpand}
-        role="button"
-        aria-expanded={isExpanded}
-        aria-label={`To-do list with ${totalTodos} items. Click to ${isExpanded ? "collapse" : "expand"}`}
-        tabIndex={0}
-        onKeyDown={handleKeyDown}
-      >
-        <div className="flex items-center gap-1.5">
-          <PlanIcon className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-          <span className="text-xs font-medium text-foreground">
-            To-dos
-          </span>
-          <span className="text-xs text-muted-foreground truncate flex-1">
-            {displayTodos[0]?.content || "To-do list"}
-          </span>
-          {/* Expand/Collapse icon */}
-          <div className="relative w-4 h-4 flex-shrink-0">
-            <ExpandIcon
-              className={cn(
-                "absolute inset-0 w-4 h-4 text-muted-foreground transition-[opacity,transform] duration-200 ease-out",
-                isExpanded ? "opacity-0 scale-75" : "opacity-100 scale-100",
-              )}
-            />
-            <CollapseIcon
-              className={cn(
-                "absolute inset-0 w-4 h-4 text-muted-foreground transition-[opacity,transform] duration-200 ease-out",
-                isExpanded ? "opacity-100 scale-100" : "opacity-0 scale-75",
-              )}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* BOTTOM BLOCK - Current task + progress (expandable) */}
-      <div className="rounded-b-lg border border-border bg-muted/20 shadow-xl shadow-background">
-        {/* Collapsed view - progress circle + current task + count */}
-        {!isExpanded && (
-          <div
-            className="flex items-center gap-2.5 px-2.5 py-1.5 cursor-pointer hover:bg-muted/30 transition-colors duration-150"
-            onClick={handleExpand}
-          >
-            {/* Progress circle or checkmark when all completed */}
-            {completedCount === totalTodos && totalTodos > 0 ? (
-              <div className="w-4 h-4 rounded-full bg-muted flex items-center justify-center flex-shrink-0" style={{ border: "0.5px solid hsl(var(--border))" }}>
-                <CheckIcon className="w-2.5 h-2.5 text-muted-foreground" />
-              </div>
-            ) : (
-              <ProgressCircle
-                completed={visualProgress}
-                total={totalTodos}
-                size={16}
-                className="flex-shrink-0"
-              />
-            )}
-
-            {/* Current task name */}
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              {currentTask && (
-                <span className="text-xs text-muted-foreground truncate">
-                  {currentTask.status === "in_progress"
-                    ? currentTask.activeForm || currentTask.content
-                    : currentTask.content}
-                </span>
-              )}
-              {!currentTask && completedCount === totalTodos && totalTodos > 0 && (
-                <span className="text-xs text-muted-foreground truncate">
-                  {displayTodos[totalTodos - 1]?.content}
-                </span>
-              )}
-            </div>
-
-            {/* Right side - task count */}
-            <span className="text-xs text-muted-foreground tabular-nums flex-shrink-0">
-              {currentTaskIndex}/{totalTodos}
-            </span>
-          </div>
-        )}
-
-        {/* Expanded content - full todo list */}
-        {isExpanded && (
-          <div
-            className="max-h-[300px] overflow-y-auto cursor-pointer"
-            onClick={handleCollapse}
-          >
-            {displayTodos.map((todo, idx) => (
-              <TodoListItem
-                key={idx}
-                todo={todo}
-                isPending={isPending}
-                isLast={idx === displayTodos.length - 1}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+    <div className="px-2 py-1 text-xs">
+      <button type="button" onClick={handleToggleExpand} aria-expanded={isExpanded} className="inline-flex items-center gap-2 rounded-md py-1 text-left text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        <PlanIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className={cn("font-medium", isError && "text-destructive")}>{isError ? "To-do update failed" : isInterrupted ? "To-do update interrupted" : "To-dos"}</span>
+        <span className="tabular-nums text-muted-foreground/70">{completedCount}/{totalTodos} completed</span>
+        <span aria-hidden="true" className={cn("transition-transform duration-200 motion-reduce:transition-none", isExpanded && "rotate-180")}>⌄</span>
+      </button>
+      {isExpanded ? <div className="mt-2"><ChainOfThought>{displayTodos.map((todo, index) => <ChainOfThoughtStep key={index}><div className="flex items-start gap-2 text-muted-foreground"><TodoStatusIcon status={todo.status} isPending={isPending} /><span className={cn("text-xs", todo.status === "in_progress" && "text-foreground")}>{todo.status === "in_progress" && todo.activeForm ? todo.activeForm : todo.content}</span><span className="sr-only">{todo.status.replace("_", " ")}</span></div></ChainOfThoughtStep>)}</ChainOfThought></div> : currentTask && <div className="mt-1 pl-5 text-muted-foreground/75">{currentTask.status === "in_progress" ? currentTask.activeForm || currentTask.content : currentTask.content}</div>}
     </div>
   )
 }, areToolPropsEqual)

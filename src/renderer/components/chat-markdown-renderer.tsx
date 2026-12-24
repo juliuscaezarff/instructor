@@ -8,6 +8,7 @@ import { useCodeTheme } from "../lib/hooks/use-code-theme"
 import { highlightCode } from "../lib/themes/shiki-theme-loader"
 import { MermaidBlock } from "./mermaid-block"
 import { WebSearchCitation, type WebSource } from "./ui/web-search"
+import { CodeBlock as CleanCodeBlock } from "./ui/code-block-clean"
 
 // Function to strip emojis from text (only common emojis, preserving markdown symbols)
 export function stripEmojis(text: string): string {
@@ -264,6 +265,10 @@ function createCodeComponent(codeTheme: string, size: MarkdownSize, styles: type
         // Pass isStreaming to MermaidBlock
         // When streaming, MermaidBlock shows a placeholder instead of trying to render
         return <MermaidBlock code={codeContent.replace(/\n$/, "")} size={size} isStreaming={isStreaming} />
+      }
+
+      if (language && ["bash", "sh", "shell", "zsh", "console", "powershell", "pwsh"].includes(language.toLowerCase())) {
+        return <div className="my-3"><CleanCodeBlock language={language} code={codeContent.replace(/\n$/, "")} /></div>
       }
 
       return (

@@ -4,6 +4,14 @@ module.exports = {
   darkMode: "class",
   theme: {
     extend: {
+      keyframes: {
+        "collapsible-down": { from: { height: "0", opacity: "0" }, to: { height: "var(--radix-collapsible-content-height)", opacity: "1" } },
+        "collapsible-up": { from: { height: "var(--radix-collapsible-content-height)", opacity: "1" }, to: { height: "0", opacity: "0" } },
+      },
+      animation: {
+        "collapsible-down": "collapsible-down 200ms cubic-bezier(0.2, 0, 0, 1)",
+        "collapsible-up": "collapsible-up 150ms ease-out",
+      },
       screens: {
         "min-420": "420px",
       },

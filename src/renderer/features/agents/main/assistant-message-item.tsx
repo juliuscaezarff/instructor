@@ -13,6 +13,8 @@ import { MessageJsonDisplay } from "../ui/message-json-display"
 import { AgentAskUserQuestionTool } from "../ui/agent-ask-user-question-tool"
 import { AgentBashTool } from "../ui/agent-bash-tool"
 import { AgentEditTool } from "../ui/agent-edit-tool"
+import { AgentEditGroup } from "../ui/agent-edit-group"
+import { groupAdjacentEdits } from "../lib/edit-groups"
 import { AgentExploringGroup } from "../ui/agent-exploring-group"
 import { AgentTaskToolsGroup } from "../ui/agent-task-tools"
 import { AgentPlanFileTool } from "../ui/agent-plan-file-tool"
@@ -481,7 +483,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
       const part = messageParts[i]
       const filePath = part.input?.file_path || ""
 
-      if ((part.type === "tool-Write" || part.type === "tool-Edit") && isPlanFile(filePath)) {
+      if ((part.type === "tool-Write" || part.type === "tool-Edit") && isPlanFile(filePath.replace(/\\/g, "/"))) {
         operations.push({
           type: part.type === "tool-Write" ? "write" : "edit",
           part,
@@ -651,7 +653,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
     // - In final parts: all but last show mini indicator, last shows full card
     if (part.type === "tool-Write" || part.type === "tool-Edit") {
       const filePath = part.input?.file_path || ""
-      if (isPlanFile(filePath)) {
+      if (isPlanFile(filePath.replace(/\\/g, "/"))) {
         // Use part.toolCallId to find operation since idx may be adjusted for collapsed parts
         const opIndex = planOpsSummary.operations.findIndex(op => op.part.toolCallId === part.toolCallId)
         if (opIndex === -1) return null
@@ -704,8 +706,8 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
       }
     }
 
-    if (part.type === "tool-Edit") return <AgentEditTool key={idx} part={part} messageId={message.id} partIndex={idx} chatStatus={status} />
-    if (part.type === "tool-Write") return <AgentEditTool key={idx} part={part} messageId={message.id} partIndex={idx} chatStatus={status} />
+    if (part.type === "tool-Edit") return <AgentEditTool key={idx} part={part} messageId={message.id} partIndex={idx} chatStatus={status} chatId={chatId} />
+    if (part.type === "tool-Write") return <AgentEditTool key={idx} part={part} messageId={message.id} partIndex={idx} chatStatus={status} chatId={chatId} />
     if (part.type === "tool-WebSearch") return null
     if (part.type === "tool-WebFetch") return <AgentWebFetchTool key={idx} part={part} chatStatus={status} />
     if (part.type === "tool-PlanWrite") return <AgentPlanTool key={idx} part={part} chatStatus={status} />
@@ -778,7 +780,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
     }
 
     return null
-  }, [nestedToolsMap, nestedToolIds, orphanToolCallIds, orphanFirstToolCallIds, orphanTaskGroups, collapseBeforeIndex, visibleStepsCount, status, isLastMessage, isStreaming, subChatId, message.id, planOpsSummary, shouldCollapse, lastCollapsedPlanOp, webSearchParts.length, webSearchSources])
+  }, [nestedToolsMap, nestedToolIds, orphanToolCallIds, orphanFirstToolCallIds, orphanTaskGroups, collapseBeforeIndex, visibleStepsCount, status, isLastMessage, isStreaming, chatId, subChatId, message.id, planOpsSummary, shouldCollapse, lastCollapsedPlanOp, webSearchParts.length, webSearchSources])
 
   if (!message) return null
 
@@ -796,6 +798,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
                 (part: any) => !part.toolCallId || !nestedToolIds.has(part.toolCallId),
               )
               const renderStep = (part: any, idx: number) => {
+                if (part.type === "edit-group") return <AgentEditGroup key={`edits-${idx}`} parts={part.parts} chatId={chatId} />
                 if (part.type === "tool-WebSearch") {
                   return part === webSearchParts[0] ? (
                     <AgentWebSearchCollapsible key="web-search" parts={webSearchParts} sources={webSearchSources} chatStatus={status} />
@@ -829,7 +832,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
                   renderStep(group.part, index)
                 ) : (
                   <AgentActivityGroup key={`activity-${index}`} label={summarizeToolActivity(group.parts)}>
-                    {group.parts.map((part: any, partIndex: number) => renderStep(part, partIndex))}
+                    {groupAdjacentEdits(group.parts, new Set([...nestedToolIds, ...orphanToolCallIds])).map((part: any, partIndex: number) => renderStep(part, partIndex))}
                   </AgentActivityGroup>
                 ),
               )
@@ -844,8 +847,9 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
         {(() => {
           // Apply both grouping functions: first task tools, then exploring tools
           const taskGrouped = groupTaskTools(finalParts, nestedToolIds)
-          const grouped = groupExploringTools(taskGrouped, nestedToolIds)
+          const grouped = groupAdjacentEdits(groupExploringTools(taskGrouped, nestedToolIds), new Set([...nestedToolIds, ...orphanToolCallIds]))
           return grouped.map((part: any, idx: number) => {
+            if (part.type === "edit-group") return <AgentEditGroup key={`edits-${idx}`} parts={part.parts} chatId={chatId} />
             if (part.type === "exploring-group") {
               const isLast = idx === grouped.length - 1
               const isGroupStreaming = isStreaming && isLastMessage && isLast
@@ -871,7 +875,7 @@ export const AssistantMessageItem = memo(function AssistantMessageItem({
                 />
               )
             }
-            return renderPart(part, shouldCollapse ? collapseBeforeIndex + idx : idx, shouldCollapse)
+            return renderPart(part, messageParts.indexOf(part), shouldCollapse)
           })
         })()}
 
