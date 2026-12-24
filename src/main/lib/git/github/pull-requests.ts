@@ -459,7 +459,7 @@ export async function getCurrentGitHubUser(): Promise<string | null> {
 
   let login: string | null = null
   try {
-    const { stdout } = await execWithShellEnv("gh", ["api", "user"], { timeout: 10_000 })
+    const { stdout } = await execWithShellEnv("gh", ["api", "user"], { timeout: 10_000, windowsHide: true })
     login = GHUserSchema.parse(JSON.parse(stdout)).login
   } catch {
     login = null
