@@ -1,19 +1,6 @@
-import {
-  Bug,
-  FlaskConical,
-  Package,
-  Search,
-  type LucideProps,
-} from "lucide-react"
+import type { LucideProps } from "lucide-react"
 import type { ComponentType } from "react"
-import { GitHubIcon } from "../../../components/ui/icons"
-import { LinearIcon } from "../../automations/_components"
-
-const LinearBrandIcon = ({ className, "aria-hidden": ariaHidden }: LucideProps) => (
-  <span aria-hidden={ariaHidden} className={className}>
-    <LinearIcon className="h-full w-full" />
-  </span>
-)
+import { AddTestsIcon, CreateLinearTaskIcon, FixBugIcon, ReviewProjectIcon, ReviewPullRequestsIcon, UpdateDependenciesIcon } from "./suggested-action-icons"
 
 type Suggestion = {
   id: string
@@ -28,28 +15,28 @@ const localSuggestions: Suggestion[] = [
     label: "Review this project and suggest the next improvement",
     prompt:
       "Review this project, identify the most valuable improvement we can make next, and explain why it should be prioritized.",
-    icon: Search,
+    icon: ReviewProjectIcon,
   },
   {
     id: "fix-bug",
     label: "Find and fix a bug in the current codebase",
     prompt:
       "Inspect the current codebase, find a meaningful bug, implement a focused fix, and verify the result.",
-    icon: Bug,
+    icon: FixBugIcon,
   },
   {
     id: "add-tests",
     label: "Add tests for an untested part of this project",
     prompt:
       "Find an important part of this project that lacks test coverage, add tests in the existing project style, and run the relevant checks.",
-    icon: FlaskConical,
+    icon: AddTestsIcon,
   },
   {
     id: "update-dependencies",
     label: "Update dependencies and run the project checks",
     prompt:
       "Review this project's dependencies, make safe and useful updates, then run the relevant tests, typecheck, and lint checks.",
-    icon: Package,
+    icon: UpdateDependenciesIcon,
   },
 ]
 
@@ -59,14 +46,14 @@ const integrationSuggestions: Record<"linear" | "github", Suggestion> = {
     label: "Create a Linear task from this project context",
     prompt:
       "Create a Linear task based on the current project context. Draft a clear title, description, and acceptance criteria, then ask me to confirm any missing details before creating it.",
-    icon: LinearBrandIcon,
+    icon: CreateLinearTaskIcon,
   },
   github: {
     id: "review-pull-requests",
     label: "Review the open pull requests and summarize what needs attention",
     prompt:
       "Review the open GitHub pull requests for this project and summarize what needs attention, including risks, failing checks, and the recommended next action.",
-    icon: GitHubIcon,
+    icon: ReviewPullRequestsIcon,
   },
 }
 
