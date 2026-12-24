@@ -9,6 +9,7 @@ import { AgentToolRegistry, getToolStatus } from "./agent-tool-registry"
 import { AgentToolCall } from "./agent-tool-call"
 import { areExploringGroupPropsEqual } from "./agent-tool-utils"
 import { cn } from "../../../lib/utils"
+import { ChainOfThought, ChainOfThoughtStep } from "../../../components/ui/chain-of-thought"
 
 interface AgentExploringGroupProps {
   parts: any[]
@@ -124,16 +125,15 @@ export const AgentExploringGroup = memo(function AgentExploringGroup({
                 : undefined
             }
           >
-            {parts.map((part, idx) => {
+            <ChainOfThought>{parts.map((part, idx) => {
               const meta = AgentToolRegistry[part.type]
               if (!meta) {
                 return (
-                  <div
-                    key={idx}
+                  <ChainOfThoughtStep key={idx}><div
                     className="text-xs text-muted-foreground py-0.5 px-2"
                   >
                     {part.type?.replace("tool-", "")}
-                  </div>
+                  </div></ChainOfThoughtStep>
                 )
               }
               const { isPending, isError } = getToolStatus(part, chatStatus)
@@ -141,8 +141,7 @@ export const AgentExploringGroup = memo(function AgentExploringGroup({
                 ? () => onOpenFile(part.input.file_path)
                 : undefined
               return (
-                <AgentToolCall
-                  key={idx}
+                <ChainOfThoughtStep key={idx}><AgentToolCall
                   icon={meta.icon}
                   title={meta.title(part)}
                   subtitle={meta.subtitle?.(part)}
@@ -150,9 +149,9 @@ export const AgentExploringGroup = memo(function AgentExploringGroup({
                   isPending={isPending}
                   isError={isError}
                   onClick={handleClick}
-                />
+                /></ChainOfThoughtStep>
               )
-            })}
+            })}</ChainOfThought>
           </div>
         </div>
       )}
