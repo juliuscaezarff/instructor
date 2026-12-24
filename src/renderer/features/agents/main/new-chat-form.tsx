@@ -47,6 +47,8 @@ import {
 import { defaultAgentModeAtom } from "../../../lib/atoms"
 import { ProjectSelector } from "../components/project-selector"
 import { NewChatSuggestions } from "../components/new-chat-suggestions"
+import { HomeIntegrationsStrip } from "../components/home-integrations-strip"
+import { getHomeIntegrations } from "../lib/home-integrations"
 import { WorkModeSelector } from "../components/work-mode-selector"
 import {
   agentsSettingsDialogOpenAtom,
@@ -141,6 +143,7 @@ export function NewChatForm({
 }: NewChatFormProps = {}) {
   // UNCONTROLLED: just track if editor has content for send button
   const [hasContent, setHasContent] = useState(false)
+  const [integrationsDismissed, setIntegrationsDismissed] = useState(false)
   const [selectedChatId, setSelectedChatId] = useAtom(selectedAgentChatIdAtom)
   const setSelectedChatIsRemote = useSetAtom(selectedChatIsRemoteAtom)
   const setChatSourceMode = useSetAtom(chatSourceModeAtom)
@@ -290,10 +293,27 @@ export function NewChatForm({
       staleTime: 5 * 60 * 1000,
     },
   )
-  const { data: installedPlugins = [] } = trpc.plugins.list.useQuery(
+  const { data: installedPlugins = [], isLoading: isLoadingPlugins, isError: isPluginsError } = trpc.plugins.list.useQuery(
     undefined,
     { staleTime: 5 * 60 * 1000 },
   )
+  const { data: githubCliUser } = trpc.pullRequests.currentUser.useQuery(undefined, {
+    enabled: !!validatedProject?.path,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  })
+  const homeIntegrations = useMemo(() => {
+    const config = selectedAgent.id === "codex" ? codexMcpConfig : selectedAgent.id === "claude-code" ? claudeMcpConfig : undefined
+    if (!validatedProject?.path) return []
+    const groups = config && !("error" in config && config.error) ? config.groups ?? [] : []
+    return getHomeIntegrations({
+      connectionEvidence: selectedAgent.id === "claude-code" ? "verified" : "configured",
+      projectPath: validatedProject.path,
+      groups,
+      plugins: isLoadingPlugins || isPluginsError ? [] : installedPlugins,
+      githubCliAuthenticated: Boolean(githubCliUser?.login),
+    })
+  }, [selectedAgent.id, codexMcpConfig, claudeMcpConfig, validatedProject?.path, installedPlugins, isLoadingPlugins, isPluginsError, githubCliUser?.login])
   const enabledPluginIntegrations = useMemo(() => {
     const enabledPluginNames = installedPlugins
       .filter((plugin) => !plugin.isDisabled)
@@ -1752,6 +1772,7 @@ export function NewChatForm({
                 className="relative w-full cursor-text"
                 onClick={handleContainerClick}
               >
+                <div className={cn(!integrationsDismissed && homeIntegrations.length > 0 && "relative rounded-[16px] bg-muted/40 before:pointer-events-none before:absolute before:inset-0 before:rounded-[16px] before:border before:border-border")}>
                 <PromptInput
                   className={cn(
                     "relative z-10 gap-2 rounded-[16px] border bg-input-background p-3 transition-[border-color,box-shadow] duration-150",
@@ -2068,6 +2089,9 @@ export function NewChatForm({
                     </div>
                   </PromptInputActions>
                 </PromptInput>
+
+                {!integrationsDismissed && <HomeIntegrationsStrip agentName={selectedAgent.name} integrations={homeIntegrations} onDismiss={() => { setIntegrationsDismissed(true); editorRef.current?.focus() }} />}
+                </div>
 
                 {/* Project, Work Mode, and Branch selectors - directly under input */}
                 <div className="mt-1.5 md:mt-2 ml-[5px] flex items-center gap-2">
