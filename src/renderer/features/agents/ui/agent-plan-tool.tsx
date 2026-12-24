@@ -4,14 +4,13 @@ import { memo, useState } from "react"
 import { TextShimmer } from "../../../components/ui/text-shimmer"
 import {
   IconSpinner,
-  ExpandIcon,
-  CollapseIcon,
   CheckIcon,
 } from "../../../components/ui/icons"
 import { getToolStatus } from "./agent-tool-registry"
 import { areToolPropsEqual } from "./agent-tool-utils"
 import { cn } from "../../../lib/utils"
-import { Circle, SkipForward, FileCode2 } from "lucide-react"
+import { SkipForward } from "lucide-react"
+import { ChainOfThought, ChainOfThoughtStep, ChainOfThoughtTrigger, ChainOfThoughtContent, ChainOfThoughtItem } from "../../../components/ui/chain-of-thought"
 
 interface PlanStep {
   id: string
@@ -113,12 +112,13 @@ export const AgentPlanTool = memo(function AgentPlanTool({
   chatStatus,
 }: AgentPlanToolProps) {
   const [isExpanded, setIsExpanded] = useState(false) // Collapsed by default
-  const { isPending } = getToolStatus(part, chatStatus)
+  const { isPending, isError, isInterrupted } = getToolStatus(part, chatStatus)
 
   const plan = part.input?.plan
   const action = part.input?.action || "create"
   
   if (!plan) {
+    if (isError || isInterrupted) return <p className={cn("px-2 py-1 text-xs", isError ? "text-destructive" : "text-muted-foreground")}>{isError ? part.output?.message || "Plan update failed" : "Plan update interrupted"}</p>
     return null
   }
 
@@ -129,6 +129,8 @@ export const AgentPlanTool = memo(function AgentPlanTool({
 
   // Determine header title based on action and status
   const getHeaderTitle = () => {
+    if (isError) return "Plan update failed"
+    if (isInterrupted) return "Plan update interrupted"
     if (isPending) {
       if (action === "create") return "Creating plan..."
       if (action === "approve") return "Approving plan..."
@@ -155,158 +157,23 @@ export const AgentPlanTool = memo(function AgentPlanTool({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-muted/30 overflow-hidden mx-2">
-      {/* Header - click anywhere to expand/collapse */}
-      <div 
-        className="flex items-center justify-between px-2.5 py-2 cursor-pointer hover:bg-muted/50 transition-colors duration-150"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className="flex flex-col min-w-0 flex-1">
-            {isPending ? (
-              <TextShimmer
-                as="span"
-                className="text-xs font-medium"
-              >
-                {getHeaderTitle()}
-              </TextShimmer>
-            ) : (
-              <span className="text-xs font-medium text-foreground truncate">
-                {getHeaderTitle()}
-              </span>
-            )}
-            {plan.summary && !isExpanded && (
-              <span className="text-[11px] text-muted-foreground/60 truncate">
-                {plan.summary}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Right side */}
-        <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-          {isPending && <IconSpinner className="w-3 h-3" />}
-          
-          {/* Progress indicator */}
-          {totalSteps > 0 && !isPending && (
-            <span className="text-xs text-muted-foreground">
-              {completedCount}/{totalSteps}
-            </span>
-          )}
-
-          {/* Expand/Collapse icon */}
-          <div className="relative w-4 h-4">
-            <ExpandIcon
-              className={cn(
-                "absolute inset-0 w-4 h-4 text-muted-foreground transition-[opacity,transform] duration-200 ease-out",
-                isExpanded ? "opacity-0 scale-75" : "opacity-100 scale-100",
-              )}
-            />
-            <CollapseIcon
-              className={cn(
-                "absolute inset-0 w-4 h-4 text-muted-foreground transition-[opacity,transform] duration-200 ease-out",
-                isExpanded ? "opacity-100 scale-100" : "opacity-0 scale-75",
-              )}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Expanded content */}
-      {isExpanded && (
-        <div className="border-t border-border">
-          {/* Summary */}
-          {plan.summary && (
-            <div className="px-2.5 py-2 text-xs text-muted-foreground border-b border-border/50">
-              {plan.summary}
-            </div>
-          )}
-
-          {/* Progress bar */}
-          {totalSteps > 0 && (
-            <div className="px-2.5 py-2 border-b border-border/50">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs text-muted-foreground">
-                  {getProgressText()}
-                </span>
-              </div>
-              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-muted-foreground/50 transition-all duration-300 ease-out"
-                  style={{ width: `${(completedCount / totalSteps) * 100}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Steps list */}
-          <div className="max-h-[300px] overflow-y-auto">
-            {steps.map((step, idx) => (
-              <div
-                key={step.id}
-                className={cn(
-                  "px-2.5 py-2 hover:bg-muted/30 transition-colors duration-150",
-                  idx !== steps.length - 1 && "border-b border-border/30"
-                )}
-              >
-                <div className="flex items-start gap-2">
-                  <StepStatusIcon status={step.status} isPending={isPending} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className={cn(
-                        "text-xs font-medium",
-                        step.status === "completed" && "line-through text-muted-foreground",
-                        step.status === "skipped" && "line-through text-muted-foreground/60"
-                      )}>
-                        {step.title}
-                      </span>
-                      <ComplexityBadge complexity={step.estimatedComplexity} />
-                    </div>
-                    
-                    {step.description && (
-                      <p className="text-[11px] text-muted-foreground/70 mt-0.5 leading-relaxed">
-                        {step.description}
-                      </p>
-                    )}
-                    
-                    {/* Files */}
-                    {step.files && step.files.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {step.files.map((file, fileIdx) => (
-                          <span
-                            key={fileIdx}
-                            className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
-                          >
-                            <FileCode2 className="w-2.5 h-2.5" />
-                            {file.split("/").pop()}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Plan status footer */}
-          {plan.status === "awaiting_approval" && (
-            <div className="px-2.5 py-2 border-t border-border bg-muted/50">
-              <span className="text-xs text-muted-foreground">
-                Awaiting your approval to proceed
-              </span>
-            </div>
-          )}
-          
-          {plan.status === "completed" && (
-            <div className="px-2.5 py-2 border-t border-border bg-muted/50">
-              <span className="text-xs text-muted-foreground">
-                Plan completed successfully
-              </span>
-            </div>
-          )}
-        </div>
-      )}
+    <div className="px-2 py-1 text-xs">
+      <button type="button" aria-expanded={isExpanded} onClick={() => setIsExpanded(value => !value)} className="inline-flex items-center gap-2 rounded-md py-1 text-left text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        {isPending ? <TextShimmer as="span">{getHeaderTitle()}</TextShimmer> : <span className="font-medium">{getHeaderTitle()}</span>}
+        {totalSteps > 0 && <span className="text-muted-foreground/70 tabular-nums">{completedCount}/{totalSteps}</span>}
+        <span aria-hidden="true" className={cn("transition-transform duration-200 motion-reduce:transition-none", isExpanded && "rotate-180")}>⌄</span>
+      </button>
+      {isExpanded && <div className="mt-2 space-y-3">
+        {plan.summary && <p className="text-muted-foreground">{plan.summary}</p>}
+        {totalSteps > 0 && <p className="text-muted-foreground/70">{getProgressText()}</p>}
+        <ChainOfThought>{steps.map((step, index) => {
+          const hasDetails = Boolean(step.description || step.files?.length || step.estimatedComplexity)
+          const icon = <StepStatusIcon status={step.status} isPending={isPending} />
+          if (!hasDetails) return <ChainOfThoughtStep key={step.id || index} className="text-xs"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span>{step.title}</span><span className="sr-only">{step.status.replace("_", " ")}</span></div></ChainOfThoughtStep>
+          return <ChainOfThoughtStep key={step.id || index}><ChainOfThoughtTrigger leftIcon={icon} className="text-xs">{step.title}<span className="sr-only"> — {step.status.replace("_", " ")}</span></ChainOfThoughtTrigger><ChainOfThoughtContent><ChainOfThoughtItem className="space-y-1 text-xs">{step.description && <p>{step.description}</p>}{step.files?.map(file => <p key={file} className="break-all font-mono">{file}</p>)}{step.estimatedComplexity && <ComplexityBadge complexity={step.estimatedComplexity} />}</ChainOfThoughtItem></ChainOfThoughtContent></ChainOfThoughtStep>
+        })}</ChainOfThought>
+        {plan.status === "awaiting_approval" && <p className="text-muted-foreground">Awaiting your approval to proceed</p>}
+      </div>}
     </div>
   )
 }, areToolPropsEqual)
