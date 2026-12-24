@@ -205,15 +205,16 @@ export const AgentMcpToolCall = memo(function AgentMcpToolCall({
   chatStatus,
 }: AgentMcpToolCallProps) {
   const [isExpanded, setIsExpanded] = useState(false)
-  const { isPending, isInterrupted } = getToolStatus(part, chatStatus)
+  const { isPending, isInterrupted, isError } = getToolStatus(part, chatStatus)
 
   const unwrappedOutput = useMemo(() => unwrapMcpOutput(part.output), [part.output])
 
   const title = useMemo(() => {
     if (part.state === "input-streaming") return `Preparing ${mcpInfo.displayName}`
     if (isPending) return getActiveTitle(mcpInfo)
+    if (isError) return `${mcpInfo.displayName} failed`
     return getCompletedTitle(mcpInfo)
-  }, [part.state, isPending, mcpInfo])
+  }, [part.state, isPending, isError, mcpInfo])
 
   const resultCount = useMemo(() => {
     if (isPending) return null
@@ -233,7 +234,7 @@ export const AgentMcpToolCall = memo(function AgentMcpToolCall({
   const hasExpandableContent = (
     (part.input && Object.keys(part.input).length > 0) ||
     !!part.output
-  ) && !isPending
+  || !!part.errorText || !!part.error) && !isPending
 
   if (isInterrupted && !part.output) {
     return (
@@ -247,11 +248,14 @@ export const AgentMcpToolCall = memo(function AgentMcpToolCall({
   return (
     <div>
       {/* Header */}
-      <div
+      <button
+        type="button"
+        disabled={!hasExpandableContent}
+        aria-expanded={hasExpandableContent ? isExpanded : undefined}
         onClick={() => hasExpandableContent && setIsExpanded(!isExpanded)}
         className={cn(
-          "group flex items-start gap-1.5 py-0.5 px-2",
-          hasExpandableContent && "cursor-pointer",
+          "group flex max-w-full items-start gap-1.5 rounded-md py-0.5 px-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+          hasExpandableContent && "cursor-pointer hover:text-foreground",
         )}
       >
         <div className="flex-1 min-w-0 flex items-center gap-1.5">
@@ -295,11 +299,11 @@ export const AgentMcpToolCall = memo(function AgentMcpToolCall({
             )}
           </div>
         </div>
-      </div>
+      </button>
 
       {/* Expanded content */}
       {isExpanded && hasExpandableContent && (
-        <div className="mx-2 mb-1 rounded-md border border-border bg-muted/30 overflow-hidden">
+        <div className="mx-3 mb-1 border-l border-border pl-2">
           {/* Arguments */}
           {part.input && Object.keys(part.input).length > 0 && (
             <div className="px-2.5 py-1.5 space-y-0.5">
@@ -321,10 +325,11 @@ export const AgentMcpToolCall = memo(function AgentMcpToolCall({
           )}
 
           {/* Result */}
+          {isError && <p className="px-2.5 py-1.5 text-xs text-destructive">{String(part.errorText || part.error || "The tool call failed.")}</p>}
           {displayOutput && (
             <div className={cn(
               "px-2.5 py-1.5 max-h-[200px] overflow-y-auto",
-              part.input && Object.keys(part.input).length > 0 && "border-t border-border",
+              part.input && Object.keys(part.input).length > 0 && "mt-1",
             )}>
               <HighlightedJson code={displayOutput} />
             </div>
