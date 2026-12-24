@@ -30,6 +30,7 @@ export const AgentUserQuestion = memo(forwardRef<AgentUserQuestionHandle, AgentU
   const [focusedOptionIndex, setFocusedOptionIndex] = useState(0)
   const [isVisible, setIsVisible] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
   const prevIndexRef = useRef(currentQuestionIndex)
   const prevToolUseIdRef = useRef(toolUseId)
 
@@ -194,6 +195,9 @@ export const AgentUserQuestion = memo(forwardRef<AgentUserQuestionHandle, AgentU
       if (isSubmitting) return
 
       const activeEl = document.activeElement
+      if (activeEl instanceof HTMLElement && activeEl !== document.body && !rootRef.current?.contains(activeEl)) return
+      // Native buttons handle Enter themselves; do not also submit/select a question.
+      if (e.key === "Enter" && activeEl instanceof HTMLElement && activeEl.closest("button, a, [role='button']")) return
       if (
         activeEl instanceof HTMLInputElement ||
         activeEl instanceof HTMLTextAreaElement ||
@@ -260,7 +264,7 @@ export const AgentUserQuestion = memo(forwardRef<AgentUserQuestionHandle, AgentU
   ])
 
   return (
-    <div className="border rounded-t-xl border-b-0 border-border bg-muted/30 overflow-hidden">
+    <div ref={rootRef} className="overflow-hidden rounded-xl border border-border bg-card">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-1.5">
         <div className="flex items-center gap-1.5">
@@ -279,7 +283,8 @@ export const AgentUserQuestion = memo(forwardRef<AgentUserQuestionHandle, AgentU
             <button
               onClick={handlePrevious}
               disabled={currentQuestionIndex === 0}
-              className="p-0.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed outline-none"
+              aria-label="Previous question"
+              className="p-0.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             >
               <ChevronUp className="w-4 h-4 text-muted-foreground" />
             </button>
@@ -289,7 +294,8 @@ export const AgentUserQuestion = memo(forwardRef<AgentUserQuestionHandle, AgentU
             <button
               onClick={handleNext}
               disabled={currentQuestionIndex === questions.length - 1}
-              className="p-0.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed outline-none"
+              aria-label="Next question"
+              className="p-0.5 rounded hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             >
               <ChevronDown className="w-4 h-4 text-muted-foreground" />
             </button>
@@ -331,8 +337,9 @@ export const AgentUserQuestion = memo(forwardRef<AgentUserQuestionHandle, AgentU
                   setFocusedOptionIndex(optIndex)
                 }}
                 disabled={isSubmitting}
+                aria-pressed={isSelected}
                 className={cn(
-                  "w-full flex items-start gap-3 p-2 text-[13px] text-foreground rounded-md text-left transition-colors outline-none",
+                  "w-full flex items-start gap-3 p-2 text-[13px] text-foreground rounded-md text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
                   isFocused ? "bg-muted/70" : "hover:bg-muted/50",
                   isSubmitting && "opacity-50 cursor-not-allowed",
                 )}
