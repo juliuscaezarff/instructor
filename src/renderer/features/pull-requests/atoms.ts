@@ -1,5 +1,6 @@
 import { atom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
+import type { AgentProviderId } from "../../../shared/agent-providers"
 
 export type PullRequestStateFilter = "all" | "open" | "merged" | "closed"
 
@@ -26,7 +27,7 @@ export const pullRequestSortAtom = atomWithStorage<PullRequestSortOption>(
 )
 
 export type PullRequestCheckStateFilter = "success" | "failure" | "pending"
-export type PullRequestAgentFilter = "claude-code" | "codex" | "none"
+export type PullRequestAgentFilter = AgentProviderId | "none"
 
 export const pullRequestAuthorFilterAtom = atomWithStorage<string>(
   "pull-requests:author-filter",

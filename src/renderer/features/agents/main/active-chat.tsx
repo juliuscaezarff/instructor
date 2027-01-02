@@ -164,6 +164,7 @@ import { usePastedTextFiles, type PastedTextFile } from "../hooks/use-pasted-tex
 import { useTextContextSelection } from "../hooks/use-text-context-selection"
 import { useToggleFocusOnCmdEsc } from "../hooks/use-toggle-focus-on-cmd-esc"
 import { ACPChatTransport } from "../lib/acp-chat-transport"
+import { getAcpAgentProviderFromModel, type AgentProviderId } from "../../../../shared/agent-providers"
 import { formatHistoryForContext } from "../lib/export-chat"
 import {
   clearSubChatDraft,
@@ -1730,13 +1731,13 @@ const ChatViewInner = memo(function ChatViewInner({
   chat: Chat<any>
   subChatId: string
   parentChatId: string
-  provider?: "claude-code" | "codex"
+  provider?: AgentProviderId
   isFirstSubChat: boolean
   onAutoRename: (userMessage: string, subChatId: string) => void
   onCreateNewSubChat?: () => void
   onProviderChange?: (
     subChatId: string,
-    provider: "claude-code" | "codex",
+    provider: AgentProviderId,
   ) => void
   refreshDiff?: () => void
   teamId?: string
@@ -4260,7 +4261,7 @@ const ChatViewInner = memo(function ChatViewInner({
   const shouldShowStackedCards =
     !displayQuestions && (queue.length > 0 || shouldShowStatusCard)
   const handleInputProviderChange = useCallback(
-    (nextProvider: "claude-code" | "codex") => {
+    (nextProvider: AgentProviderId) => {
       onProviderChange?.(subChatId, nextProvider)
     },
     [onProviderChange, subChatId],
@@ -4269,7 +4270,7 @@ const ChatViewInner = memo(function ChatViewInner({
   // Continue conversation with a different provider - creates new sub-chat with history attachment
   const isContinuingRef = useRef(false)
   const handleContinueWithProvider = useCallback(
-    async (targetProvider: "claude-code" | "codex") => {
+    async (targetProvider: AgentProviderId) => {
       if (isStreaming || isContinuingRef.current) return
       if (!messages || messages.length === 0) return
       isContinuingRef.current = true
@@ -4814,7 +4815,7 @@ export function ChatView({
   const [
     subChatProviderOverrides,
     setSubChatProviderOverrides,
-  ] = useState<Record<string, "claude-code" | "codex">>({})
+  ] = useState<Record<string, AgentProviderId>>({})
 
   useEffect(() => {
     setSubChatProviderOverrides({})
@@ -5800,7 +5801,7 @@ Make sure to preserve all functionality from both branches when resolving confli
   }, [agentSubChats, activeSubChatIdForPlan, setCurrentPlanPath])
 
   const inferProviderFromMessages = useCallback(
-    (subChatId?: string): "claude-code" | "codex" => {
+    (subChatId?: string): AgentProviderId => {
       if (!subChatId) return "claude-code"
 
       const override = subChatProviderOverrides[subChatId]
@@ -5824,15 +5825,8 @@ Make sure to preserve all functionality from both branches when resolving confli
       }
 
       for (const message of messages) {
-        const model = (message as any)?.metadata?.model
-        if (typeof model !== "string") continue
-        const normalizedModel = model.toLowerCase()
-        if (
-          normalizedModel.includes("codex") ||
-          normalizedModel.startsWith("gpt-")
-        ) {
-          return "codex"
-        }
+        const provider = getAcpAgentProviderFromModel(message?.metadata?.model)
+        if (provider) return provider
       }
 
       return "claude-code"
@@ -5964,9 +5958,10 @@ Make sure to preserve all functionality from both branches when resolving confli
         const overrideProvider = subChatProviderOverrides[subChatId]
         if (!overrideProvider) return existing
 
-        const existingProvider: "claude-code" | "codex" =
-          (existing as any)?.transport instanceof ACPChatTransport
-            ? "codex"
+        const existingTransport = (existing as any)?.transport
+        const existingProvider: AgentProviderId =
+          existingTransport instanceof ACPChatTransport
+            ? existingTransport.provider
             : "claude-code"
         if (existingProvider === overrideProvider) return existing
 
@@ -6037,7 +6032,7 @@ Make sure to preserve all functionality from both branches when resolving confli
           model: modelString,
         })
       } else if (worktreePath) {
-        if (chatProvider === "codex") {
+        if (chatProvider !== "claude-code") {
           console.log("[getOrCreateChat] Using ACPChatTransport", { provider: chatProvider })
           transport = new ACPChatTransport({
             chatId,
@@ -6045,7 +6040,7 @@ Make sure to preserve all functionality from both branches when resolving confli
             cwd: worktreePath,
             projectPath,
             mode: subChatMode,
-            provider: "codex",
+            provider: chatProvider,
           })
         } else {
           // Local worktree chat: use IPC transport
@@ -6160,7 +6155,7 @@ Make sure to preserve all functionality from both branches when resolving confli
   )
 
   const handleProviderChange = useCallback(
-    (subChatId: string, nextProvider: "claude-code" | "codex") => {
+    (subChatId: string, nextProvider: AgentProviderId) => {
       // Provider switch is only allowed for brand new sub-chats.
       const activeChat = agentChatStore.get(subChatId) as any
       let messageCount = Array.isArray(activeChat?.messages)
@@ -6296,7 +6291,7 @@ Make sure to preserve all functionality from both branches when resolving confli
         model: modelString,
       })
     } else if (worktreePath) {
-      if (chatProvider === "codex") {
+      if (chatProvider !== "claude-code") {
         console.log("[createNewSubChat] Using ACPChatTransport", { provider: chatProvider })
         newSubChatTransport = new ACPChatTransport({
           chatId,
@@ -6304,7 +6299,7 @@ Make sure to preserve all functionality from both branches when resolving confli
           cwd: worktreePath,
           projectPath,
           mode: newSubChatMode,
-          provider: "codex",
+          provider: chatProvider,
         })
       } else {
         // Local worktree chat: use IPC transport

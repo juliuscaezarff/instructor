@@ -122,14 +122,15 @@ import {
   type CodexThinkingLevel,
 } from "../lib/models"
 import { useAvailableAgentModels } from "../hooks/use-available-agent-models"
+import { GROK_BUILD_NAME, GROK_BUILD_PROVIDER, type AgentProviderId } from "../../../../shared/agent-providers"
 // import type { PlanType } from "@/lib/config/subscription-plans"
 type PlanType = string
 
 // Agent providers
-const agents = [
-  { id: "claude-code", name: "Claude Code", hasModels: true },
-  { id: "cursor", name: "Cursor CLI", disabled: true },
+const agents: { id: AgentProviderId; name: string }[] = [
+  { id: "claude-code", name: "Claude Code" },
   { id: "codex", name: "OpenAI Codex" },
+  { id: GROK_BUILD_PROVIDER, name: GROK_BUILD_NAME },
 ]
 
 interface NewChatFormProps {
@@ -258,26 +259,7 @@ export function NewChatForm({
     if (!match) return null
     return `${match[1]}/${match[2].replace(/\.git$/, "")}`
   }
-  const enabledAgents = useMemo(
-    () => agents.filter((agent) => !agent.disabled),
-    [],
-  )
-  const fallbackAgent = enabledAgents[0] ?? agents[0]!
-  const [selectedAgent, setSelectedAgent] = useState(
-    () =>
-      enabledAgents.find((agent) => agent.id === lastSelectedAgentId) ||
-      fallbackAgent,
-  )
-
-  useEffect(() => {
-    const nextAgent =
-      enabledAgents.find((agent) => agent.id === lastSelectedAgentId) ||
-      fallbackAgent
-
-    if (nextAgent && nextAgent.id !== selectedAgent.id) {
-      setSelectedAgent(nextAgent)
-    }
-  }, [enabledAgents, fallbackAgent, lastSelectedAgentId, selectedAgent.id])
+  const selectedAgent = agents.find((agent) => agent.id === lastSelectedAgentId) ?? agents[0]!
 
   const { data: claudeMcpConfig } = trpc.claude.getAllMcpConfig.useQuery(
     undefined,
@@ -330,7 +312,7 @@ export function NewChatForm({
   }, [installedPlugins])
   const connectedIntegrations = useMemo(() => {
     const config =
-      selectedAgent.id === "codex" ? codexMcpConfig : claudeMcpConfig
+      selectedAgent.id === "codex" ? codexMcpConfig : selectedAgent.id === "claude-code" ? claudeMcpConfig : undefined
     const groups = config?.groups ?? []
     const normalizedProjectPath = validatedProject?.path
       .replace(/\\/g, "/")
@@ -491,6 +473,7 @@ export function NewChatForm({
   ])
 
   const selectedChatModel = useMemo(() => {
+    if (selectedAgent.id === GROK_BUILD_PROVIDER) return GROK_BUILD_PROVIDER
     if (selectedAgent.id === "codex") {
       return getCodexModelId(selectedCodexModel, selectedCodexThinking)
     }
@@ -504,9 +487,8 @@ export function NewChatForm({
 
   // Determine current Ollama model (selected or recommended)
   const currentOllamaModel = selectedOllamaModel || availableModels.recommendedModel || availableModels.ollamaModels[0]
-  const claudeAgent =
-    enabledAgents.find((agent) => agent.id === "claude-code") || fallbackAgent
   const selectedModelLabel = useMemo(() => {
+    if (selectedAgent.id === GROK_BUILD_PROVIDER) return GROK_BUILD_NAME
     if (selectedAgent.id === "codex") {
       return selectedCodexModel.name
     }
@@ -1978,15 +1960,8 @@ export function NewChatForm({
                         <AgentModelSelector
                           open={isModelDropdownOpen}
                           onOpenChange={setIsModelDropdownOpen}
-                          selectedAgentId={selectedAgent.id as "claude-code" | "codex"}
-                          onSelectedAgentIdChange={(provider) => {
-                            if (provider === "claude-code") {
-                              setSelectedAgent(claudeAgent)
-                            } else {
-                              setSelectedAgent(enabledAgents.find((agent) => agent.id === "codex") || fallbackAgent)
-                            }
-                            setLastSelectedAgentId(provider)
-                          }}
+                          selectedAgentId={selectedAgent.id}
+                          onSelectedAgentIdChange={setLastSelectedAgentId}
                           selectedModelLabel={selectedModelLabel}
                           onOpenModelsSettings={() => {
                             setSettingsActiveTab("models")

@@ -8,6 +8,7 @@ import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
 import { basename, join, sep } from "node:path"
 import { z } from "zod"
+import { GROK_BUILD_PROVIDER } from "../../../../shared/agent-providers"
 import {
   FALLBACK_CODEX_MODELS,
   getAdvertisedCodexModels,
@@ -22,6 +23,7 @@ import {
   type McpToolInfo,
 } from "../../mcp-auth"
 import { publicProcedure, router } from "../index"
+import { createGrokBuildProvider, describeGrokBuildError } from "./grok-build"
 
 const imageAttachmentSchema = z.object({
   base64Data: z.string(),
@@ -29,7 +31,7 @@ const imageAttachmentSchema = z.object({
   filename: z.string().optional(),
 })
 
-type CodexProviderSession = {
+type AcpProviderSession = {
   provider: ACPProvider
   cwd: string
   authFingerprint: string | null
@@ -94,14 +96,14 @@ type CodexMcpSnapshot = {
   toolsResolved: boolean
 }
 
-const providerSessions = new Map<string, CodexProviderSession>()
-type ActiveCodexStream = {
+const providerSessions = new Map<string, AcpProviderSession>()
+type ActiveAcpStream = {
   runId: string
   controller: AbortController
   cancelRequested: boolean
 }
 
-const activeStreams = new Map<string, ActiveCodexStream>()
+const activeStreams = new Map<string, ActiveAcpStream>()
 const loginSessions = new Map<string, CodexLoginSession>()
 const codexMcpCache = new Map<string, CodexMcpSnapshot>()
 
@@ -270,7 +272,7 @@ function extractCodexError(error: unknown): { message: string; code?: string } {
 
   return {
     message: typeof message === "string" ? message : String(message),
-    code: typeof code === "string" ? code : undefined,
+    code: typeof code === "string" || typeof code === "number" ? String(code) : undefined,
   }
 }
 
@@ -941,7 +943,7 @@ function buildModelMessageContent(
   return content
 }
 
-async function getOrCreateProvider(params: {
+async function getOrCreateCodexProvider(params: {
   subChatId: string
   cwd: string
   mcpServers: CodexMcpServerForSession[]
@@ -1353,10 +1355,13 @@ export const codexRouter = router({
         }
       }
     }),
+})
 
+export const acpChatRouter = router({
   chat: publicProcedure
     .input(
       z.object({
+        provider: z.enum(["codex", GROK_BUILD_PROVIDER]).default("codex"),
         subChatId: z.string(),
         chatId: z.string(),
         runId: z.string(),
@@ -1375,8 +1380,9 @@ export const codexRouter = router({
           .optional(),
       }),
     )
-    .subscription(({ input }) => {
+    .subscription(({ input, ctx }) => {
       return observable<any>((emit) => {
+        const isGrok = input.provider === GROK_BUILD_PROVIDER
         const existingStream = activeStreams.get(input.subChatId)
         if (existingStream) {
           existingStream.cancelRequested = true
@@ -1434,7 +1440,7 @@ export const codexRouter = router({
               modelId: requestedModelId,
               authConfig: input.authConfig,
             })
-            const metadataModel = selectedModelId
+            const metadataModel = isGrok ? GROK_BUILD_PROVIDER : selectedModelId
 
             const lastMessage = existingMessages[existingMessages.length - 1]
             const isDuplicatePrompt =
@@ -1503,44 +1509,63 @@ export const codexRouter = router({
               cleanupProvider(input.subChatId)
             }
 
-            let mcpSnapshot: CodexMcpSnapshot = {
-              mcpServersForSession: [],
-              groups: [],
-              fingerprint: getCodexMcpFingerprint([]),
-              fetchedAt: Date.now(),
-              toolsResolved: false,
-            }
-            try {
-              const resolvedProjectPathFromCwd = resolveProjectPathFromWorktree(
-                input.cwd,
-              )
-              const mcpLookupPath =
-                input.projectPath || resolvedProjectPathFromCwd || input.cwd
-              mcpSnapshot = await resolveCodexMcpSnapshot({
-                lookupPath: mcpLookupPath,
-              })
-            } catch (mcpError) {
-              console.error("[codex] Failed to resolve MCP servers:", mcpError)
-            }
+            const existingSessionId = input.forceNewSession
+              ? undefined
+              : input.sessionId ?? getLastSessionId(existingMessages)
+            let provider: ACPProvider
+            if (isGrok) {
+              const previous = providerSessions.get(input.subChatId)
+              if (previous?.cwd === input.cwd && previous.modelId === GROK_BUILD_PROVIDER) {
+                provider = previous.provider
+              } else {
+                cleanupProvider(input.subChatId)
+                provider = createGrokBuildProvider({
+                  cwd: input.cwd,
+                  sessionId: existingSessionId,
+                  getWindow: ctx.getWindow,
+                  getSignal: () => activeStreams.get(input.subChatId)?.controller.signal,
+                })
+                providerSessions.set(input.subChatId, {
+                  provider,
+                  cwd: input.cwd,
+                  modelId: GROK_BUILD_PROVIDER,
+                  authFingerprint: null,
+                  mcpFingerprint: "",
+                })
+              }
+            } else {
+              let mcpServers: CodexMcpServerForSession[] = []
+              let mcpFingerprint = getCodexMcpFingerprint(mcpServers)
+              try {
+                const projectPath = resolveProjectPathFromWorktree(input.cwd)
+                const snapshot = await resolveCodexMcpSnapshot({
+                  lookupPath: input.projectPath || projectPath || input.cwd,
+                })
+                mcpServers = snapshot.mcpServersForSession
+                mcpFingerprint = snapshot.fingerprint
+              } catch (mcpError) {
+                console.error("[codex] Failed to resolve MCP servers:", mcpError)
+              }
+              if (!isAuthoritativeRun() || abortController.signal.aborted) return
 
-            const provider = await getOrCreateProvider({
-              subChatId: input.subChatId,
-              cwd: input.cwd,
-              modelId: selectedModelId,
-              mcpServers: mcpSnapshot.mcpServersForSession,
-              mcpFingerprint: mcpSnapshot.fingerprint,
-              existingSessionId:
-                input.forceNewSession
-                  ? undefined
-                  : input.sessionId ?? getLastSessionId(existingMessages),
-              authConfig: input.authConfig,
-            })
+              provider = await getOrCreateCodexProvider({
+                subChatId: input.subChatId,
+                cwd: input.cwd,
+                modelId: selectedModelId,
+                mcpServers,
+                mcpFingerprint,
+                existingSessionId,
+                authConfig: input.authConfig,
+              })
+            }
 
             const startedAt = Date.now()
             const messageCreatedAt = new Date(startedAt).toISOString()
 
             const result = streamText({
-              model: provider.languageModel(selectedModelId),
+              model: isGrok
+                ? provider.languageModel(undefined, input.mode === "plan" ? "plan" : "default")
+                : provider.languageModel(selectedModelId),
               messages: [
                 {
                   role: "user",
@@ -1599,10 +1624,13 @@ export const codexRouter = router({
 
                   persistSubChatMessages(messagesToPersist)
                 } catch (error) {
-                  console.error("[codex] Failed to persist messages:", error)
+                  console.error(`[${input.provider}] Failed to persist messages:`, error)
                 }
               },
-              onError: (error) => extractCodexError(error).message,
+              onError: (error) => {
+                const normalized = extractCodexError(error)
+                return isGrok ? describeGrokBuildError(normalized) : normalized.message
+              },
             })
 
             const reader = uiStream.getReader()
@@ -1613,7 +1641,7 @@ export const codexRouter = router({
               if (value?.type === "error") {
                 const normalized = extractCodexError(value)
 
-                if (isCodexAuthError(normalized)) {
+                if (!isGrok && isCodexAuthError(normalized)) {
                   safeEmit({ ...value, type: "auth-error", errorText: normalized.message })
                 } else {
                   safeEmit({ ...value, errorText: normalized.message })
@@ -1628,8 +1656,10 @@ export const codexRouter = router({
           } catch (error) {
             const normalized = extractCodexError(error)
 
-            console.error("[codex] chat stream error:", error)
-            if (isCodexAuthError(normalized)) {
+            console.error(`[${input.provider}] chat stream error:`, error)
+            if (isGrok) {
+              safeEmit({ type: "error", errorText: describeGrokBuildError(normalized) })
+            } else if (isCodexAuthError(normalized)) {
               safeEmit({ type: "auth-error", errorText: normalized.message })
             } else {
               safeEmit({ type: "error", errorText: normalized.message })

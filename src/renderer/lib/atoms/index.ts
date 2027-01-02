@@ -751,6 +751,7 @@ export type BillingMethod =
   | "api-key"
   | "custom-model"
   | "codex-subscription"
+  | "grok-build"
   | "codex-api-key"
   | null
 

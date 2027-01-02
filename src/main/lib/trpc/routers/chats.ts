@@ -4,6 +4,7 @@ import * as fs from "fs/promises"
 import * as path from "path"
 import simpleGit from "simple-git"
 import { z } from "zod"
+import { getAcpAgentProviderFromModel, type AgentProviderId } from "../../../../shared/agent-providers"
 import { getAuthManager } from "../../../index"
 import {
   trackPRCreated,
@@ -67,20 +68,8 @@ function getFallbackName(userMessage: string): string {
   return trimmed.substring(0, 25) + "..."
 }
 
-function inferAgentProviderFromModel(
-  model: string | null,
-): "claude-code" | "codex" | null {
-  if (!model) return null
-
-  const normalizedModel = model.toLowerCase()
-  if (
-    normalizedModel.includes("codex") ||
-    normalizedModel.startsWith("gpt-")
-  ) {
-    return "codex"
-  }
-
-  return "claude-code"
+function inferAgentProviderFromModel(model: string | null): AgentProviderId | null {
+  return model ? getAcpAgentProviderFromModel(model) ?? "claude-code" : null
 }
 
 /**
@@ -264,7 +253,7 @@ export const chatsRouter = router({
 
       const agentProviderByChatId = new Map<
         string,
-        "claude-code" | "codex"
+        AgentProviderId
       >()
       for (const subChat of recentSubChats) {
         if (agentProviderByChatId.has(subChat.chatId)) continue

@@ -35,7 +35,7 @@ import {
 import { CompactMarkdownRenderer } from "../../components/chat-markdown-renderer"
 import { Button } from "../../components/ui/button"
 import { GitHubLogo } from "../../components/ui/canvas-icons"
-import { ClaudeCodeLogoIcon, CodexIcon } from "../../components/ui/icons"
+import { ClaudeCodeLogoIcon, CodexIcon, CursorIcon } from "../../components/ui/icons"
 import { ResizableSidebar } from "../../components/ui/resizable-sidebar"
 import {
   agentsSidebarOpenAtom,
@@ -90,26 +90,26 @@ import { PullRequestCloseAction } from "./pull-request-close-action"
 import { PullRequestMergeAction } from "./pull-request-merge-action"
 import { formatRelativeTime } from "./format-relative-time"
 import { pullRequestKeyFromUrl } from "../../../shared/pull-request-agent-context"
-
-type AgentProvider = "claude-code" | "codex"
+import { GROK_BUILD_NAME, GROK_BUILD_PROVIDER, type AgentProviderId } from "../../../shared/agent-providers"
 
 interface PullRequestWorkspace {
   id: string
   name: string
   branch: string | null
   projectName: string
-  provider: AgentProvider | null
+  provider: AgentProviderId | null
 }
 
 const AGENT_PRESENTATION = {
   "claude-code": { label: "Claude Code", icon: ClaudeCodeLogoIcon },
   codex: { label: "OpenAI Codex", icon: CodexIcon },
+  [GROK_BUILD_PROVIDER]: { label: GROK_BUILD_NAME, icon: CursorIcon },
 } satisfies Record<
-  AgentProvider,
+  AgentProviderId,
   { label: string; icon: ComponentType<{ className?: string }> }
 >
 
-function AgentIcon({ provider }: { provider: AgentProvider | null }) {
+function AgentIcon({ provider }: { provider: AgentProviderId | null }) {
   if (!provider) return null
   const presentation = AGENT_PRESENTATION[provider]
   const Icon = presentation.icon
@@ -1164,6 +1164,7 @@ export function PullRequestsView() {
                   <DropdownMenuRadioItem value="">Any</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="claude-code">Claude Code</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="codex">OpenAI Codex</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value={GROK_BUILD_PROVIDER}>{GROK_BUILD_NAME}</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="none">No linked agent</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>

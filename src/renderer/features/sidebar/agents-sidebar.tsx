@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { GROK_BUILD_NAME, GROK_BUILD_PROVIDER, type AgentProviderId } from "../../../shared/agent-providers";
 import { getProjectChatPage, PROJECT_CHAT_PAGE_SIZE } from "./project-chat-pagination";
 import {
   useState,
@@ -112,6 +113,7 @@ import {
   TicketIcon,
   ClaudeCodeLogoIcon,
   CodexIcon,
+  CursorIcon,
 } from "../../components/ui/icons";
 import {
   PRIcon,
@@ -375,10 +377,8 @@ const ChatIcon = React.memo(function ChatIcon({
   );
 });
 
-type ChatAgentProvider = "claude-code" | "codex";
-
 const CHAT_AGENT_PRESENTATION: Record<
-  ChatAgentProvider,
+  AgentProviderId,
   {
     label: string;
     Icon: React.ComponentType<{ className?: string }>;
@@ -392,12 +392,13 @@ const CHAT_AGENT_PRESENTATION: Record<
     label: "OpenAI Codex",
     Icon: CodexIcon,
   },
+  [GROK_BUILD_PROVIDER]: { label: GROK_BUILD_NAME, Icon: CursorIcon },
 };
 
 const ChatAgentIcon = React.memo(function ChatAgentIcon({
   provider,
 }: {
-  provider: ChatAgentProvider;
+  provider: AgentProviderId;
 }) {
   const { label, Icon } = CHAT_AGENT_PRESENTATION[provider];
 
@@ -608,7 +609,7 @@ const AgentChatItem = React.memo(function AgentChatItem({
   isMobileFullscreen: boolean;
   isDesktop: boolean;
   isPinned: boolean;
-  agentProvider: ChatAgentProvider;
+  agentProvider: AgentProviderId;
   chatPrNumber: number | null;
   projectName: string | null;
   gitOwner: string | null | undefined;
@@ -1149,7 +1150,7 @@ interface ChatListSectionProps {
     updatedAt: Date | null;
     projectId: string | null;
     prNumber: number | null;
-    agentProvider: ChatAgentProvider;
+    agentProvider: AgentProviderId;
     isRemote: boolean;
     meta?: { repository?: string; branch?: string | null } | null;
     remoteStats?: {
@@ -2233,7 +2234,7 @@ export function AgentsSidebar({
       baseBranch: string | null;
       prUrl: string | null;
       prNumber: number | null;
-      agentProvider: ChatAgentProvider;
+      agentProvider: AgentProviderId;
       sandboxId?: string | null;
       meta?: { repository?: string; branch?: string | null } | null;
       isRemote: boolean;

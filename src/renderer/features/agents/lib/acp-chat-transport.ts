@@ -1,5 +1,6 @@
 import type { ChatTransport, UIMessage } from "ai"
 import { toast } from "sonner"
+import { GROK_BUILD_NAME, GROK_BUILD_PROVIDER, type AcpAgentProvider } from "../../../../shared/agent-providers"
 import {
   codexApiKeyAtom,
   codexLoginModalOpenAtom,
@@ -29,7 +30,7 @@ type ACPChatTransportConfig = {
   cwd: string
   projectPath?: string
   mode: "plan" | "agent"
-  provider: "codex"
+  provider: AcpAgentProvider
 }
 
 type ImageAttachment = {
@@ -111,6 +112,10 @@ function getSelectedCodexModel(): string {
 export class ACPChatTransport implements ChatTransport<UIMessage> {
   constructor(private config: ACPChatTransportConfig) {}
 
+  get provider(): AcpAgentProvider {
+    return this.config.provider
+  }
+
   async sendMessages(options: {
     messages: UIMessage[]
     abortSignal?: AbortSignal
@@ -133,12 +138,14 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
         .getState()
         .allSubChats.find((subChat) => subChat.id === this.config.subChatId)
         ?.mode || this.config.mode
-    const forceNewSession = forceFreshSessionSubChats.has(this.config.subChatId)
+    const isCodex = this.provider === "codex"
+    const providerName = this.provider === GROK_BUILD_PROVIDER ? GROK_BUILD_NAME : "Codex"
+    const forceNewSession = isCodex && forceFreshSessionSubChats.has(this.config.subChatId)
     if (forceNewSession) {
       forceFreshSessionSubChats.delete(this.config.subChatId)
     }
-    const codexApiKey = normalizeCodexApiKey(appStore.get(codexApiKeyAtom))
-    const selectedModel = getSelectedCodexModel()
+    const codexApiKey = isCodex ? normalizeCodexApiKey(appStore.get(codexApiKeyAtom)) : undefined
+    const selectedModel = isCodex ? getSelectedCodexModel() : undefined
 
     return new ReadableStream({
       start: (controller) => {
@@ -160,8 +167,9 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
           sub?.unsubscribe()
         }
 
-        sub = trpcClient.codex.chat.subscribe(
+        sub = trpcClient.acpChat.chat.subscribe(
           {
+            provider: this.provider,
             subChatId: this.config.subChatId,
             chatId: this.config.chatId,
             runId,
@@ -220,7 +228,7 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
                   }
                 })()
 
-                void trpcClient.codex.cleanup
+                void trpcClient.acpChat.cleanup
                   .mutate({ subChatId: this.config.subChatId })
                   .catch(() => {
                     // No-op
@@ -232,8 +240,9 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
               }
 
               if (chunk.type === "error") {
-                toast.error("Codex error", {
-                  description: describeCodexError(chunk.errorText || "An unexpected Codex error occurred.", selectedModel),
+                const error = chunk.errorText || `An unexpected ${providerName} error occurred.`
+                toast.error(`${providerName} error`, {
+                  description: selectedModel ? describeCodexError(error, selectedModel) : error,
                 })
               }
 
@@ -252,7 +261,7 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
               }
             },
             onError: (error: Error) => {
-              toast.error("Codex request failed", {
+              toast.error(`${providerName} request failed`, {
                 description: error.message,
               })
               controller.error(error)
@@ -272,7 +281,7 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
         options.abortSignal?.addEventListener("abort", () => {
           // Start server-side cancellation first so the router still has
           // active run ownership when processing cancel(runId).
-          const cancelPromise = trpcClient.codex.cancel
+          const cancelPromise = trpcClient.acpChat.cancel
             .mutate({ subChatId: this.config.subChatId, runId })
             .catch(() => {
               // No-op
@@ -307,7 +316,7 @@ export class ACPChatTransport implements ChatTransport<UIMessage> {
   }
 
   cleanup(): void {
-    void trpcClient.codex.cleanup
+    void trpcClient.acpChat.cleanup
       .mutate({ subChatId: this.config.subChatId })
       .catch(() => {
         // No-op

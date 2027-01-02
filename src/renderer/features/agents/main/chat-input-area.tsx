@@ -62,6 +62,7 @@ import {
 import { useAgentSubChatStore } from "../stores/sub-chat-store"
 import { AgentsSlashCommand, type SlashCommandOption } from "../commands"
 import { AgentModelSelector } from "../components/agent-model-selector"
+import { GROK_BUILD_NAME, GROK_BUILD_PROVIDER, type AgentProviderId } from "../../../../shared/agent-providers"
 import { AgentSendButton } from "../components/agent-send-button"
 import type { UploadedFile, UploadedImage } from "../hooks/use-agents-file-upload"
 import {
@@ -139,7 +140,7 @@ export interface ChatInputAreaProps {
   // Context
   subChatId: string
   parentChatId: string
-  provider?: "claude-code" | "codex"
+  provider?: AgentProviderId
   teamId?: string
   repository?: string
   sandboxId?: string
@@ -156,9 +157,9 @@ export interface ChatInputAreaProps {
   // Callback to send message with question answer (Enter sends immediately, not to queue)
   onSubmitWithQuestionAnswer?: () => void
   // Callback to switch provider for brand new (empty) sub-chats
-  onProviderChange?: (provider: "claude-code" | "codex") => void
+  onProviderChange?: (provider: AgentProviderId) => void
   // Callback to continue chat with a different provider (creates new sub-chat with history)
-  onContinueWithProvider?: (provider: "claude-code" | "codex") => void
+  onContinueWithProvider?: (provider: AgentProviderId) => void
   // Whether this sub-chat tab is the active/visible one (prevents window-level hotkeys in background tabs)
   isActive?: boolean
 }
@@ -539,6 +540,7 @@ export const ChatInputArea = memo(function ChatInputArea({
   const [thinkingEnabled, setThinkingEnabled] = useAtom(extendedThinkingEnabledAtom)
 
   const selectedModelLabel = useMemo(() => {
+    if (provider === GROK_BUILD_PROVIDER) return GROK_BUILD_NAME
     if (provider === "codex") {
       return selectedCodexModel.name
     }
@@ -577,6 +579,7 @@ export const ChatInputArea = memo(function ChatInputArea({
     isLoading: isMcpLoading,
     refetch: refetchMcp,
   } = trpc.claude.getAllMcpConfig.useQuery(undefined, {
+    enabled: provider !== GROK_BUILD_PROVIDER,
     staleTime: 5 * 60 * 1000,
   })
 
@@ -594,7 +597,7 @@ export const ChatInputArea = memo(function ChatInputArea({
 
   // Extract global MCPs and project-specific MCPs
   const mcpGroups = useMemo(() => {
-    if (!allMcpConfig?.groups) return { global: [], local: [] }
+    if (provider === GROK_BUILD_PROVIDER || !allMcpConfig?.groups) return { global: [], local: [] }
 
     const globalGroup = allMcpConfig.groups.find((g) => g.groupName === "Global")
     const localGroup = allMcpConfig.groups.find(
@@ -605,7 +608,7 @@ export const ChatInputArea = memo(function ChatInputArea({
       global: globalGroup?.mcpServers || [],
       local: localGroup?.mcpServers || [],
     }
-  }, [allMcpConfig?.groups, projectPath])
+  }, [allMcpConfig?.groups, projectPath, provider])
 
   const totalMcps = mcpGroups.global.length + mcpGroups.local.length
   const connectedMcps =
@@ -1485,6 +1488,7 @@ export const ChatInputArea = memo(function ChatInputArea({
 
                   <div className="group/model-controls flex items-center gap-0.5">
                     <AgentModelSelector
+                      allowGrokBuild={!sandboxId}
                       open={isModelDropdownOpen}
                       onOpenChange={setIsModelDropdownOpen}
                       selectedAgentId={provider}
