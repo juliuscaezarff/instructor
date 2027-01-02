@@ -61,7 +61,7 @@ jobs:
         run: bun run build
 
       - name: Package Windows installers
-        run: bun run package:win -- --publish never
+        run: bun run package:win -- --publish never --config.npmRebuild=false
 
       - name: Prepare GitHub Release assets
         run: node scripts/prepare-github-release-assets.mjs
