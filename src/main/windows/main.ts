@@ -531,22 +531,27 @@ function registerIpcHandlers(): void {
   registerThemeScannerIPC()
 }
 
+function loadLoginPage(window: BrowserWindow): void {
+  const devServerUrl = process.env.ELECTRON_RENDERER_URL
+  if (devServerUrl) {
+    const base = devServerUrl.endsWith("/") ? devServerUrl : `${devServerUrl}/`
+    const loginUrl = new URL("login.html", base).toString()
+    console.log("[Main] Loading login from:", loginUrl)
+    void window.loadURL(loginUrl)
+    return
+  }
+
+  const loginPath = join(__dirname, "../renderer/login.html")
+  console.log("[Main] Loading login from:", loginPath)
+  void window.loadFile(loginPath)
+}
+
 /**
  * Show login page in a specific window
  */
 function showLoginPageInWindow(window: BrowserWindow): void {
   console.log("[Main] Showing login page in window", window.id)
-
-  // In dev mode, login.html is in src/renderer, not out/renderer
-  if (process.env.ELECTRON_RENDERER_URL) {
-    // Dev mode: load from source directory
-    const loginPath = join(app.getAppPath(), "src/renderer/login.html")
-    console.log("[Main] Loading login from:", loginPath)
-    window.loadFile(loginPath)
-  } else {
-    // Production: load from built output
-    window.loadFile(join(__dirname, "../renderer/login.html"))
-  }
+  loadLoginPage(window)
 }
 
 /**
@@ -758,13 +763,7 @@ export function createWindow(options?: { chatId?: string; subChatId?: string }):
     }
   } else {
     console.log("[Main] ✗ Not authenticated, showing login page")
-    // In dev mode, login.html is in src/renderer
-    if (devServerUrl) {
-      const loginPath = join(app.getAppPath(), "src/renderer/login.html")
-      window.loadFile(loginPath)
-    } else {
-      window.loadFile(join(__dirname, "../renderer/login.html"))
-    }
+    loadLoginPage(window)
   }
 
   // Log page load - traffic light visibility is managed by the renderer
