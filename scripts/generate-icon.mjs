@@ -1,206 +1,114 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process"
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 
-/**
- * Generate macOS icon with proper rounded corners for all macOS versions
- *
- * This script creates a properly rounded macOS app icon that looks good on:
- * - macOS Sequoia (26+) - where system applies automatic rounding
- * - Older macOS versions (Big Sur, Monterey, Ventura) - where manual rounding is needed
- *
- * Based on Apple's macOS Big Sur icon guidelines:
- * - 1024x1024 canvas
- * - 824x824 content area (centered)
- * - ~18% corner radius (185.4px for 1024x1024)
- * - 100px transparent padding on all sides
- */
+const scriptPath = fileURLToPath(import.meta.url)
+const project = join(dirname(scriptPath), "..")
+const buildDir = join(project, "build")
+const windowsSizes = [16, 24, 32, 48, 64, 128, 256]
 
-import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
-import sharp from 'sharp';
+function writeWindowsIcon(workDir) {
+  const entries = Buffer.alloc(6 + 16 * windowsSizes.length)
+  entries.writeUInt16LE(1, 2)
+  entries.writeUInt16LE(windowsSizes.length, 4)
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-// Paths
-const BUILD_DIR = join(__dirname, '../build');
-const INPUT_ICON = join(BUILD_DIR, 'icon.png');
-const ICONSET_DIR = join(BUILD_DIR, 'icon.iconset');
-const OUTPUT_ICON = join(BUILD_DIR, 'icon.icns');
-
-// Icon specifications
-const ICON_SIZES = [
-  { size: 16, scale: 1 },
-  { size: 16, scale: 2 },
-  { size: 32, scale: 1 },
-  { size: 32, scale: 2 },
-  { size: 128, scale: 1 },
-  { size: 128, scale: 2 },
-  { size: 256, scale: 1 },
-  { size: 256, scale: 2 },
-  { size: 512, scale: 1 },
-  { size: 512, scale: 2 },
-];
-
-/**
- * Create an SVG rounded rectangle path (Apple's squircle approximation)
- */
-function createRoundedRectSVG(width, height, radius) {
-  return `
-    <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
-      <rect x="0" y="0" width="${width}" height="${height}" rx="${radius}" ry="${radius}" fill="white"/>
-    </svg>
-  `;
-}
-
-/**
- * Create a rounded squircle icon following Apple's design guidelines
- * 
- * For older macOS (pre-Sequoia), icons need padding to look correct in Dock.
- * Apple recommends: 1024x1024 canvas with ~824x824 content area (100px padding).
- */
-async function createRoundedSquircle(inputPath, outputPath, size = 1024, padding = 100) {
-  const contentSize = size - (padding * 2); // 824 for 1024 canvas
-  const contentCornerRadius = Math.round(contentSize * 0.22); // ~22% for content area
-
-  console.log(`   • Processing: ${size}x${size} canvas`);
-  console.log(`   • Content area: ${contentSize}x${contentSize}`);
-  console.log(`   • Content corner radius: ${contentCornerRadius}px`);
-  console.log(`   • Padding: ${padding}px on all sides`);
-
-  // Create rounded rectangle mask for the CONTENT area (not full canvas)
-  const maskSVG = createRoundedRectSVG(contentSize, contentSize, contentCornerRadius);
-  const maskBuffer = Buffer.from(maskSVG);
-
-  // Step 1: Resize input to content size and apply rounded mask
-  const maskedContent = await sharp(inputPath)
-    .resize(contentSize, contentSize, { fit: 'cover' })
-    .composite([
-      {
-        input: maskBuffer,
-        blend: 'dest-in'
-      }
-    ])
-    .png()
-    .toBuffer();
-
-  // Step 2: Place masked content centered on transparent canvas with padding
-  const result = await sharp({
-    create: {
-      width: size,
-      height: size,
-      channels: 4,
-      background: { r: 0, g: 0, b: 0, alpha: 0 }
-    }
+  let offset = entries.length
+  const images = windowsSizes.map((size, index) => {
+    const png = readFileSync(join(workDir, `windows-${size}.png`))
+    const entry = 6 + index * 16
+    entries[entry] = entries[entry + 1] = size === 256 ? 0 : size
+    entries.writeUInt16LE(1, entry + 4)
+    entries.writeUInt16LE(32, entry + 6)
+    entries.writeUInt32LE(png.length, entry + 8)
+    entries.writeUInt32LE(offset, entry + 12)
+    offset += png.length
+    return png
   })
-    .composite([
-      {
-        input: maskedContent,
-        left: padding,
-        top: padding
-      }
-    ])
-    .png()
-    .toBuffer();
 
-  await sharp(result).toFile(outputPath);
-
-  return outputPath;
+  writeFileSync(join(workDir, "icon.ico"), Buffer.concat([entries, ...images]))
 }
 
-/**
- * Generate a specific icon size
- */
-async function generateIconSize(sourcePath, size, scale, outputDir) {
-  const actualSize = size * scale;
-  const filename = scale === 1
-    ? `icon_${size}x${size}.png`
-    : `icon_${size}x${size}@${scale}x.png`;
+async function render({ app, BrowserWindow }, workDir) {
+  app.setPath("userData", workDir)
+  app.disableHardwareAcceleration()
+  await app.whenReady()
 
-  const outputPath = join(outputDir, filename);
+  const window = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } })
+  try {
+    await window.loadURL("about:blank")
+    const svg = readFileSync(join(project, "src/renderer/assets/app-icons/instructor-icon.svg"), "utf8")
+    const logo = `data:image/svg+xml,${encodeURIComponent(svg)}`
 
-  await sharp(sourcePath)
-    .resize(actualSize, actualSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png()
-    .toFile(outputPath);
-
-  return { filename, actualSize };
+    for (const [filename, size, backgroundSize, logoWidth] of [
+      ["icon.png", 1024, 944, 650],
+      ["mac-icon.png", 1024, 824, 580],
+      ...windowsSizes.map((size) => [`windows-${size}.png`, size, 944, 650]),
+    ]) {
+      const png = await window.webContents.executeJavaScript(`
+        (async () => {
+          const logo = new Image()
+          logo.src = ${JSON.stringify(logo)}
+          await logo.decode()
+          const canvas = document.createElement("canvas")
+          canvas.width = canvas.height = ${size}
+          const context = canvas.getContext("2d")
+          context.scale(${size} / 1024, ${size} / 1024)
+          const inset = (1024 - ${backgroundSize}) / 2
+          context.fillStyle = "#000"
+          context.beginPath()
+          context.roundRect(inset, inset, ${backgroundSize}, ${backgroundSize}, ${Math.round(backgroundSize * 0.22)})
+          context.fill()
+          const height = ${logoWidth} * logo.naturalHeight / logo.naturalWidth
+          context.filter = "brightness(0) invert(1)"
+          context.drawImage(logo, (1024 - ${logoWidth}) / 2, (1024 - height) / 2, ${logoWidth}, height)
+          return canvas.toDataURL("image/png").split(",")[1]
+        })()
+      `)
+      writeFileSync(join(workDir, filename), Buffer.from(png, "base64"))
+    }
+  } finally {
+    window.destroy()
+  }
 }
 
-async function main() {
-  console.log('🎨 Generating macOS icon with proper rounded corners...\n');
-
-  // Check input file
-  if (!existsSync(INPUT_ICON)) {
-    console.error(`❌ Error: Input icon not found at ${INPUT_ICON}`);
-    process.exit(1);
-  }
-
-  console.log(`📂 Input:  ${INPUT_ICON}`);
-  console.log(`📂 Output: ${OUTPUT_ICON}\n`);
-
-  // Create iconset directory
-  if (existsSync(ICONSET_DIR)) {
-    rmSync(ICONSET_DIR, { recursive: true });
-  }
-  mkdirSync(ICONSET_DIR, { recursive: true });
-
-  // Step 1: Create rounded version
-  console.log('1️⃣  Creating rounded squircle shape...');
-
-  const roundedSource = join(ICONSET_DIR, 'source-rounded.png');
-  await createRoundedSquircle(INPUT_ICON, roundedSource);
-
-  console.log('   ✓ Created rounded icon with proper squircle shape\n');
-
-  // Step 2: Generate all sizes
-  console.log('2️⃣  Generating all required icon sizes...');
-
-  for (const { size, scale } of ICON_SIZES) {
-    const { filename, actualSize } = await generateIconSize(
-      roundedSource,
-      size,
-      scale,
-      ICONSET_DIR
-    );
-    console.log(`   ✓ ${filename} (${actualSize}x${actualSize})`);
-  }
-
-  // Clean up temp file
-  if (existsSync(roundedSource)) {
-    rmSync(roundedSource);
-  }
-
-  // Step 3: Create .icns file
-  console.log('\n3️⃣  Creating .icns file...');
+async function generate() {
+  const { default: electronPath } = await import("electron")
+  const { default: { appBuilderPath } } = await import("app-builder-bin")
+  const workDir = mkdtempSync(join(tmpdir(), "instructor-app-icon-"))
 
   try {
-    execSync(`iconutil -c icns "${ICONSET_DIR}" -o "${OUTPUT_ICON}"`, { stdio: 'pipe' });
+    const env = { ...process.env }
+    delete env.ELECTRON_RUN_AS_NODE
+    execFileSync(electronPath, [scriptPath, workDir], { env, timeout: 30000, windowsHide: true })
 
-    console.log(`   ✓ Created ${OUTPUT_ICON.split('/').pop()}`);
+    writeWindowsIcon(workDir)
+    const output = execFileSync(appBuilderPath, [
+      "icon", "--input", join(workDir, "mac-icon.png"), "--format", "icns", "--out", workDir,
+    ], { encoding: "utf8", windowsHide: true })
+    if (!JSON.parse(output).icons?.length) throw new Error("Could not generate icon.icns")
 
-    // Clean up iconset directory
-    rmSync(ICONSET_DIR, { recursive: true });
-
-    console.log('\n✅ Success! Icon generated with proper macOS rounded corners');
-    console.log(`   File: ${OUTPUT_ICON}`);
-    console.log('\n📝 This icon will now look correct on:');
-    console.log('   • macOS Sequoia (26+) - system auto-rounding');
-    console.log('   • macOS Ventura, Monterey, Big Sur - manual rounding');
-    console.log('   • Older macOS versions');
-    console.log('\n🔄 Next steps:');
-    console.log('   1. Update package.json to use: "icon": "build/icon.icns"');
-    console.log('   2. Rebuild your app: npm run package:mac');
-
-  } catch (error) {
-    console.error('\n❌ Error creating .icns file:', error.message);
-    console.error('   Make sure you\'re running on macOS with iconutil available');
-    process.exit(1);
+    for (const name of ["icon.png", "icon.ico", "icon.icns"]) {
+      copyFileSync(join(workDir, name), join(buildDir, name))
+    }
+    console.log("Generated build/icon.png, build/icon.ico and build/icon.icns")
+  } finally {
+    rmSync(workDir, { recursive: true, force: true, maxRetries: 3 })
   }
 }
 
-main().catch(error => {
-  console.error('❌ Fatal error:', error);
-  process.exit(1);
-});
+if (process.versions.electron) {
+  void import("electron").then((electron) => {
+    render(electron, process.argv.at(-1)).then(
+      () => electron.app.exit(0),
+      (error) => {
+        console.error(error)
+        electron.app.exit(1)
+      },
+    )
+  })
+} else {
+  await generate()
+}
