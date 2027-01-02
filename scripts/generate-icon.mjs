@@ -42,10 +42,12 @@ async function render({ app, BrowserWindow }, workDir) {
     const svg = readFileSync(join(project, "src/renderer/assets/app-icons/instructor-icon.svg"), "utf8")
     const logo = `data:image/svg+xml,${encodeURIComponent(svg)}`
 
+    // Windows taskbar and desktop icons sit on dark surfaces, so the tile and
+    // mark need to fill the canvas. macOS keeps Apple's padded squircle.
     for (const [filename, size, backgroundSize, logoWidth] of [
-      ["icon.png", 1024, 944, 650],
-      ["mac-icon.png", 1024, 824, 580],
-      ...windowsSizes.map((size) => [`windows-${size}.png`, size, 944, 650]),
+      ["icon.png", 1024, 1008, 880],
+      ["mac-icon.png", 1024, 824, 640],
+      ...windowsSizes.map((size) => [`windows-${size}.png`, size, 1008, 880]),
     ]) {
       const png = await window.webContents.executeJavaScript(`
         (async () => {
@@ -90,10 +92,10 @@ async function generate() {
     ], { encoding: "utf8", windowsHide: true })
     if (!JSON.parse(output).icons?.length) throw new Error("Could not generate icon.icns")
 
-    for (const name of ["icon.png", "icon.ico", "icon.icns"]) {
+    for (const name of ["icon.png", "icon.ico", "icon.icns", "mac-icon.png"]) {
       copyFileSync(join(workDir, name), join(buildDir, name))
     }
-    console.log("Generated build/icon.png, build/icon.ico and build/icon.icns")
+    console.log("Generated build/icon.png, build/icon.ico, build/icon.icns and build/mac-icon.png")
   } finally {
     rmSync(workDir, { recursive: true, force: true, maxRetries: 3 })
   }
