@@ -134,6 +134,16 @@ bun run package:win  # or package:mac, package:linux
 
 > **Important:** The `claude:download` step downloads the Claude CLI binary which is required for the agent chat to work.
 
+### Release
+
+Windows releases are built by GitHub Actions in `.github/workflows/release.yml`.
+
+1. Update `version` in `package.json` and the notes in `NEXT_RELEASE_NOTES.md`.
+2. Commit those files to `main`.
+3. Create and push the matching tag, for example `v0.0.7`.
+
+The workflow checks that the tag matches `package.json`, builds the installer and portable executable, and publishes a GitHub prerelease. You can also start **Release Windows** manually from the Actions tab.
+
 ## Development
 
 ```bash
