@@ -176,6 +176,10 @@
       {
         "from": "resources/bin/VERSION",
         "to": "bin/VERSION"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
       }
     ],
     "asar": true,
@@ -246,7 +250,7 @@
         "AppImage",
         "deb"
       ],
-      "icon": "build/icons",
+      "icon": "build/icon.png",
       "category": "Development"
     },
     "nsis": {

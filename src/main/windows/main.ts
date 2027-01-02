@@ -19,6 +19,12 @@ import { registerGitWatcherIPC } from "../lib/git/watcher"
 import { registerThemeScannerIPC } from "../lib/vscode-theme-scanner"
 import { windowManager } from "./window-manager"
 
+function getAppIconPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, "icon.png")
+    : join(app.getAppPath(), "build", "icon.png")
+}
+
 // Helper to get window from IPC event
 function getWindowFromEvent(
   event: Electron.IpcMainInvokeEvent,
@@ -107,18 +113,10 @@ function registerIpcHandlers(): void {
         }
 
         // On macOS, the app icon is used automatically — no custom icon needed.
-        // On Windows, use .ico; on Linux, use .png.
-        let icon: Electron.NativeImage | undefined
-        if (process.platform !== "darwin") {
-          const ext = process.platform === "win32" ? "icon.ico" : "icon.png"
-          const iconPath = join(__dirname, "../../build", ext)
-          icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined
-        }
-
         const notification = new Notification({
           title: options.title,
           body: options.body,
-          ...(icon && { icon }),
+          ...(process.platform !== "darwin" && { icon: getAppIconPath() }),
           ...(process.platform === "win32" && { silent: false }),
         })
 
@@ -617,6 +615,7 @@ export function createWindow(options?: { chatId?: string; subChatId?: string }):
     minHeight: 600,
     show: false,
     title: "Instructor",
+    ...(process.platform !== "darwin" && { icon: getAppIconPath() }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#09090b" : "#ffffff",
     // hiddenInset shows native traffic lights inset in the window
     // hiddenInset hides the native title bar but keeps traffic lights visible
